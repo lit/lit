@@ -114,9 +114,17 @@ export class XFoo extends LitElement {
       const tagNamePosition = standaloneTemplate.getFullText().indexOf('x-foo');
       const position = standaloneTemplate.getFullStart() + tagNamePosition + 1;
       const infos = languageService.getQuickInfoAtPosition(pathName, position);
+      // Derive the span from the fixture so that edits above the template, such
+      // as the license header, don't move it. The plugin reports the span of
+      // the start tag one character early.
+      const startTag = '<x-foo>';
+      const startTagIndex = testSourceFile
+        .getFullText()
+        .indexOf(startTag, standaloneTemplate.getFullStart());
+      assert.ok(startTagIndex >= 0);
       assert.deepEqual(infos, {
         kind: 'label',
-        textSpan: {start: 415, length: 7},
+        textSpan: {start: startTagIndex - 1, length: startTag.length},
         kindModifiers: '',
         displayParts: [
           {
