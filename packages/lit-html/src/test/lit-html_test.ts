@@ -1750,6 +1750,106 @@ suite('lit-html', () => {
     });
   });
 
+  suite('creationScope', () => {
+    test('uses creationScope.importNode', () => {
+      let usedImportNode = false;
+      render(html``, container, {
+        creationScope: {
+          importNode: (n) => {
+            usedImportNode = true;
+            return n;
+          },
+        },
+      });
+      assert.isTrue(usedImportNode);
+    });
+
+    test('uses creationScope.customElementRegistry', () => {
+      let importNodeDescriptor: PropertyDescriptor | undefined;
+      // Note, patches importNode for this test only if scoped custom
+      // elements is not supported.
+      const needsImportNodePatch =
+        (document as any).customElementRegistry === undefined ||
+        !!(window.customElements as any).forcePolyfill;
+      if (needsImportNodePatch) {
+        importNodeDescriptor = Object.getOwnPropertyDescriptor(
+          document,
+          'importNode'
+        );
+        const nativeImportNode = document.importNode;
+        (document as any).importNode = (
+          node: Node,
+          options: {customElementRegistry: CustomElementRegistry}
+        ) => {
+          const fragment = nativeImportNode.call(document, node, true);
+          const div = fragment.firstChild;
+          Object.defineProperty(div!, 'customElementRegistry', {
+            value: options.customElementRegistry,
+            configurable: true,
+            enumerable: true,
+          });
+          return fragment;
+        };
+      }
+      try {
+        const creationScope = document.createElement(
+          'div'
+        ) as HTMLDivElement & {
+          customElementRegistry?: CustomElementRegistry;
+        };
+        if (creationScope.customElementRegistry !== window.customElements) {
+          Object.defineProperty(creationScope!, 'customElementRegistry', {
+            value: window.customElements,
+            configurable: true,
+            enumerable: true,
+          });
+        }
+        render(html`<div></div>`, container, {
+          creationScope,
+        });
+        const div = container.firstElementChild as HTMLElement & {
+          customElementRegistry?: CustomElementRegistry;
+        };
+        assert.equal(div.customElementRegistry, window.customElements);
+      } finally {
+        // restore importNode if patched
+        if (needsImportNodePatch) {
+          if (importNodeDescriptor != null) {
+            Object.defineProperty(document, 'importNode', importNodeDescriptor);
+          } else {
+            delete (document as any).importNode;
+          }
+        }
+      }
+    });
+
+    test('creationScope with null customElementRegistry uses default importNode', () => {
+      const importNodeDescriptor = Object.getOwnPropertyDescriptor(
+        document,
+        'importNode'
+      );
+      const nativeImportNode = document.importNode;
+      let importNodeArg: unknown;
+      (document as any).importNode = (node: Node, arg: unknown) => {
+        importNodeArg = arg;
+        return nativeImportNode.call(document, node, true);
+      };
+      try {
+        render(html`<div></div>`, container, {
+          creationScope: {customElementRegistry: null},
+        });
+        assert.strictEqual(importNodeArg, true);
+        assert.equal(container.firstElementChild?.localName, 'div');
+      } finally {
+        if (importNodeDescriptor != null) {
+          Object.defineProperty(document, 'importNode', importNodeDescriptor);
+        } else {
+          delete (document as any).importNode;
+        }
+      }
+    });
+  });
+
   suite('directives', () => {
     // A stateful directive
     class CountDirective extends Directive {
@@ -3264,6 +3364,21 @@ suite('lit-html', () => {
       assert.equal(warnings.length, 0);
     };
 
+    test('warns on creationScope.importNode', () => {
+      globalThis.litIssuedWarnings = new Set();
+      render(html`<div></div>`, container, {
+        creationScope: {importNode: (n) => document.importNode(n, true)},
+      });
+      assertWarning('creationScope.importNode');
+    });
+
+    test('does not warn when creationScope is a Document', () => {
+      globalThis.litIssuedWarnings = new Set();
+      const doc = document.implementation.createHTMLDocument('');
+      render(html`<div></div>`, container, {creationScope: doc});
+      assertNoWarning();
+    });
+
     test('warns on octal escape', () => {
       try {
         render(html`\2022`, container);
@@ -3317,6 +3432,11 @@ suite('lit-html', () => {
         container
       );
       assertNoWarning();
+    });
+
+    test('warns on creationScope.importNode', () => {
+      render(html``, container, {creationScope: {importNode: (n) => n}});
+      assertWarning('import-node');
     });
 
     skipTestIfCompiled(
