@@ -144,12 +144,17 @@ export class LitElement extends ReactiveElement {
    */
   protected override createRenderRoot() {
     const renderRoot = super.createRenderRoot();
+    const renderOptions = this.renderOptions;
     // When adoptedStyleSheets are shimmed, they are inserted into the
     // shadowRoot by createRenderRoot. Adjust the renderBefore node so that
     // any styles in Lit content render before adoptedStyleSheets. This is
     // important so that adoptedStyleSheets have precedence over styles in
     // the shadowRoot.
-    this.renderOptions.renderBefore ??= renderRoot!.firstChild as ChildNode;
+    renderOptions.renderBefore ??= renderRoot!.firstChild as ChildNode;
+    // Setting `creationScope` ensures elements lit creates are
+    // in the same custom element registry as the renderRoot.
+    renderOptions.creationScope ??=
+      renderRoot as RenderOptions['creationScope'];
     return renderRoot;
   }
 
