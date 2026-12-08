@@ -1,5 +1,11 @@
 # @lit-labs/gen-wrapper-svelte
 
+## 0.2.1
+
+### Patch Changes
+
+- [#20](https://github.com/Ocean-Industries-Concept-Lab/lit/pull/20) [`cdff083c54183a565518ea8ed255b94af3ad8db9`](https://github.com/Ocean-Industries-Concept-Lab/lit/commit/cdff083c54183a565518ea8ed255b94af3ad8db9) Thanks [@ulrik-jo](https://github.com/ulrik-jo)! - Type the wrapper's `$props()` with an annotation (`const {...}: Props & Events & Slots = $props()`) instead of the generic argument. svelte2tsx 0.7.62 and later ignore the generic form when inferring props, so the emitted `.d.ts` typed every prop as required `any`.
+
 ## 0.2.0
 
 ### Minor Changes
