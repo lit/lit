@@ -310,6 +310,7 @@
   },
   "overrides": {
     "@rollup/pluginutils": "^5.1.0",
+    "playwright": "1.62.1",
     "rollup-plugin-terser": {
       "rollup": "$rollup"
     }
