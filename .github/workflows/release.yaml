@@ -51,14 +51,17 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.5
-          cache: 'npm'
-          cache-dependency-path: lit/package-lock.json
+          node-version-file: lit/package.json
+          package-manager-cache: false
 
-      # Note: trusted publishing (OIDC) requires npm >= 11.5.1. Node 24.5 bundles
-      # exactly 11.5.1, so no upgrade step is needed. Don't add one that installs
-      # npm@latest: npm 12 requires node ^22.22.2 || ^24.15.0 || >=26, which the
-      # pinned Node 24.5 does not satisfy, and the install fails with EBADENGINE.
+      - name: Install npm 12
+        run: npm install --global npm@^12
+
+      # Note: trusted publishing (OIDC) requires npm >= 11.5.1, which npm 12
+      # satisfies. npm 12 requires node ^22.22.2 || ^24.15.0 || >=26: keep Node
+      # coming from devEngines.runtime in package.json (^24, resolved to the
+      # latest 24.x) and don't pin an older Node here, or the install above
+      # fails with EBADENGINE.
       - name: Install Dependencies
         working-directory: lit
         run: npm ci
