@@ -26,7 +26,7 @@
     stuff,
     tabTitle0,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
 </script>
 
 <element-a

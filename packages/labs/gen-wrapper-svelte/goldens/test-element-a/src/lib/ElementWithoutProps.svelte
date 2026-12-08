@@ -17,7 +17,7 @@
     style,
     children,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
 </script>
 
 <element-without-props use:setProperties={props} class={className} {style}>

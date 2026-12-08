@@ -19,7 +19,7 @@
     style,
     children,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
 </script>
 
 <element-enum use:setProperties={props} class={className} {style}>

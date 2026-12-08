@@ -38,7 +38,7 @@
     cell,
     cellIcon,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
   let cellSlots = $state<CellSlotsChangeEvent["detail"][number][]>([]);
   const setCellSlots = (slots: CellSlotsChangeEvent["detail"][number][]) =>
     (cellSlots = slots);
