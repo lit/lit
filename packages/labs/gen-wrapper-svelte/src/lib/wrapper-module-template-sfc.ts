@@ -455,7 +455,7 @@ const wrapperTemplate = (
       ${renderPropsInterface(reactiveProperties)}
       ${renderEventsInterface(events)}
       ${renderSlotsInterface(slots, reactiveProperties, events, namingPlan)}
-      const {${renderEventsProps(events)} class: className, style, ${renderSlotsDestructureList(slots, namingPlan)}, ...props} = $props<Props & Events & Slots>();
+      const {${renderEventsProps(events)} class: className, style, ${renderSlotsDestructureList(slots, namingPlan)}, ...props}: Props & Events & Slots = $props();
       ${renderSlotListState(slotLists)}
 
     </script>

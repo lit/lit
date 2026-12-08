@@ -20,7 +20,7 @@
     style,
     children,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
 </script>
 
 <element-mixins use:setProperties={props} class={className} {style}>

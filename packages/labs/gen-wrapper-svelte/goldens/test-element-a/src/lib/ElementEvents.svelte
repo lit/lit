@@ -42,7 +42,7 @@
     style,
     children,
     ...props
-  } = $props<Props & Events & Slots>();
+  }: Props & Events & Slots = $props();
 </script>
 
 <element-events
