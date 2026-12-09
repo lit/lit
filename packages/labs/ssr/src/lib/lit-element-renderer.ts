@@ -15,6 +15,7 @@ import {
 import {renderValue} from './render-value.js';
 import type {RenderInfo} from './render-value.js';
 import type {ThunkedRenderResult} from './render-result.js';
+import {escapeHtml} from './util/escape-html.js';
 
 export type Constructor<T> = {new (): T};
 
@@ -219,7 +220,9 @@ export class LitElementRenderer extends ElementRenderer {
     const styles = (this.element.constructor as typeof LitElement)
       .elementStyles;
     if (styles !== undefined && styles.length > 0) {
-      result.push('<style>');
+      const nonce =
+        renderInfo.nonce ?? (globalThis as {litNonce?: string}).litNonce;
+      result.push(nonce ? `<style nonce="${escapeHtml(nonce)}">` : '<style>');
       for (const style of styles) {
         result.push(cssTextFromStyle(style));
       }
