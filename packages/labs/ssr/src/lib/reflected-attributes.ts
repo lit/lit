@@ -196,6 +196,41 @@ for (const [attr, elements] of reflectedAttributesSource) {
  * the 'class' attribute, so:
  * reflectedAttributeName('div', 'className') returns 'class'
  */
+/**
+ * Attributes that are "boolean attributes": their presence on an element
+ * represents the `true` value, and their absence represents the `false`
+ * value, regardless of the attribute's value.
+ *
+ * https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#boolean-attributes
+ */
+export const booleanAttributes = new Set([
+  'allowfullscreen',
+  'async',
+  'autofocus',
+  'autoplay',
+  'checked',
+  'controls',
+  'default',
+  'defer',
+  'disabled',
+  'formnovalidate',
+  'hidden',
+  'inert',
+  'ismap',
+  'itemscope',
+  'loop',
+  'multiple',
+  'muted',
+  'nomodule',
+  'novalidate',
+  'open',
+  'playsinline',
+  'readonly',
+  'required',
+  'reversed',
+  'selected',
+]);
+
 export const reflectedAttributeName = (
   elementName: string,
   propertyName: string
