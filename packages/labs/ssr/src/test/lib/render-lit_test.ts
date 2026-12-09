@@ -342,6 +342,17 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     );
   });
 
+  test('element styles cannot close the <style> element', async () => {
+    const {render, templateWithStyleText} = await setup();
+    const result = await render(templateWithStyleText);
+    assert.ok(
+      result.includes(
+        '<style>main::after { content: "<\\/style><img src=x>"; }</style>'
+      ),
+      `expected the end tag in the CSS to be escaped, got: ${result}`
+    );
+  });
+
   test('element with property', async () => {
     const {render, elementWithProperty} = await setup();
     const result = await render(elementWithProperty);
