@@ -246,6 +246,17 @@ export class TestStylesheet extends LitElement {
 // prettier-ignore
 export const templateWithStylesheet = html`<test-stylesheet></test-stylesheet>`;
 
+@customElement('test-style-text')
+export class TestStyleText extends LitElement {
+  // prettier-ignore
+  static override styles = css`main::after { content: "</style><img src=x>"; }`;
+  override render() {
+    return html`<main></main>`;
+  }
+}
+// prettier-ignore
+export const templateWithStyleText = html`<test-style-text></test-style-text>`;
+
 /* Events */
 
 const eventPhases = ['NONE', 'CAPTURING_PHASE', 'AT_TARGET', 'BUBBLING_PHASE'];
