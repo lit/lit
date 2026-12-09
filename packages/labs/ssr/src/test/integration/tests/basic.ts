@@ -1960,6 +1960,99 @@ export const tests: {[name: string]: SSRTest} = {
     expectMutationsDuringHydration: true,
   },
 
+  'PropertyPart reflects a boolean value to a boolean attribute (checked)': {
+    // Note: `checked` is tested with separate single-expectation tests,
+    // because unlike reflected IDL attributes like `disabled`, the `checked`
+    // property does not reflect to the attribute on the client, so a client
+    // render cannot add or remove the attribute rendered by the server
+    render(x: unknown) {
+      return html` <input type="checkbox" .checked=${x} /> `;
+    },
+    expectations: [
+      {
+        args: [true],
+        html: '<input type="checkbox" checked>',
+        check(assert: Chai.Assert, dom: HTMLElement) {
+          assert.strictEqual(
+            (dom.querySelector('input') as HTMLInputElement).checked,
+            true
+          );
+        },
+      },
+    ],
+    stableSelectors: ['input'],
+  },
+
+  'PropertyPart reflects a false boolean value to a boolean attribute (checked)':
+    {
+      render(x: unknown) {
+        return html` <input type="checkbox" .checked=${x} /> `;
+      },
+      expectations: [
+        {
+          args: [false],
+          // `checked` is a boolean attribute, so it must be omitted entirely
+          // for `false`; rendering `checked="false"` would check the checkbox
+          html: '<input type="checkbox">',
+          check(assert: Chai.Assert, dom: HTMLElement) {
+            assert.strictEqual(
+              (dom.querySelector('input') as HTMLInputElement).checked,
+              false
+            );
+          },
+        },
+      ],
+      stableSelectors: ['input'],
+    },
+
+  'PropertyPart reflects a boolean value to a boolean attribute (disabled)': {
+    render(x: unknown) {
+      return html` <button .disabled=${x}>Button</button> `;
+    },
+    expectations: [
+      {
+        args: [false],
+        html: '<button>Button</button>',
+        check(assert: Chai.Assert, dom: HTMLElement) {
+          assert.strictEqual(
+            (dom.querySelector('button') as HTMLButtonElement).disabled,
+            false
+          );
+        },
+      },
+      {
+        args: [true],
+        html: '<button disabled>Button</button>',
+        check(assert: Chai.Assert, dom: HTMLElement) {
+          assert.strictEqual(
+            (dom.querySelector('button') as HTMLButtonElement).disabled,
+            true
+          );
+        },
+      },
+    ],
+    stableSelectors: ['button'],
+  },
+
+  'PropertyPart accepts a string (reflected from a non-boolean attribute)': {
+    render(x: unknown) {
+      return html` <input .value=${x} /> `;
+    },
+    expectations: [
+      {
+        args: ['x'],
+        html: '<input value="x">',
+        check(assert: Chai.Assert, dom: HTMLElement) {
+          assert.strictEqual(
+            (dom.querySelector('input') as HTMLInputElement).value,
+            'x'
+          );
+        },
+      },
+    ],
+    stableSelectors: ['input'],
+  },
+
   'PropertyPart accepts undefined': {
     render(x: unknown) {
       return html` <div .prop=${x}></div> `;
