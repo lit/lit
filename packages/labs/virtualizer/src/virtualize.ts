@@ -53,10 +53,9 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
   _virtualizer: Virtualizer | null = null;
   _first = 0;
   _last = -1;
-  _renderItem: RenderItemFunction<T> = (item: T, idx: number) =>
-    defaultRenderItem(item, idx + this._first);
-  _keyFunction: KeyFn<T> = (item: T, idx: number) =>
-    defaultKeyFunction(item, idx + this._first);
+  // Both functions receive the item's absolute index in `_items`.
+  _renderItem: RenderItemFunction<T> = defaultRenderItem;
+  _keyFunction: KeyFn<T> = defaultKeyFunction;
   _items: Array<T> = [];
 
   constructor(part: PartInfo) {
@@ -72,14 +71,26 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
     if (config) {
       this._setFunctions(config);
     }
-    const itemsToRender: Array<T> = [];
+    const indices: Array<number> = [];
 
     if (this._first >= 0 && this._last >= this._first) {
+      // An item that holds focus stays rendered after it leaves the range, so
+      // focus isn't lost. It always goes first: once `repeat` has removed the
+      // items before it, it matches the new head and is left in place. Moving
+      // a focused node would blur it.
+      const retained = this._virtualizer?._retainedIndex ?? -1;
+      if (retained >= 0 && retained < this._items.length) {
+        indices.push(retained);
+      }
       for (let i = this._first; i <= this._last; i++) {
-        itemsToRender.push(this._items[i]);
+        indices.push(i);
       }
     }
-    return repeat(itemsToRender, this._keyFunction, this._renderItem);
+    return repeat(
+      indices,
+      (i) => this._keyFunction(this._items[i], i),
+      (i) => this._renderItem(this._items[i], i)
+    );
   }
 
   update(part: ChildPart, [config]: [VirtualizeDirectiveConfig<T>]) {
@@ -111,10 +122,10 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
   private _setFunctions(config: VirtualizeDirectiveConfig<T>) {
     const {renderItem, keyFunction} = config;
     if (renderItem) {
-      this._renderItem = (item, idx) => renderItem(item, idx + this._first);
+      this._renderItem = renderItem;
     }
     if (keyFunction) {
-      this._keyFunction = (item, idx) => keyFunction(item, idx + this._first);
+      this._keyFunction = keyFunction;
     }
   }
 
@@ -127,6 +138,7 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
     }
     const {layout, scroller, items} = config;
     this._virtualizer = new Virtualizer({hostElement, layout, scroller});
+    this._virtualizer._retainedItemChanged = () => this.setValue(this.render());
     this._virtualizer.items = items;
     this._virtualizer.connected();
   }
