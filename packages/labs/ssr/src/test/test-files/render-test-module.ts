@@ -325,8 +325,7 @@ export class EventTargetTestBase extends LitElement {
                 : el.localName +
                   `${isSlotElementWithName(el) ? `[name=${el.name}]` : ''}`;
           const host = (et as Partial<EventTargetShimMeta>).__host as
-            | HTMLElement
-            | undefined;
+            HTMLElement | undefined;
           // Unfortunately we cannot use the host element id here,
           // as it is lost across the module loader border.
           const elementDetails = el.id
@@ -739,5 +738,26 @@ export class NoSsr extends LitElement {
     return html`<main></main>`;
   }
 }
+
+export const setupLitNonce = (nonce: string | undefined): (() => void) => {
+  const typedGlobalThis = globalThis as {litNonce?: string};
+  const previousNonce = typedGlobalThis.litNonce;
+  const hadNonceBeforeOverride = Object.prototype.hasOwnProperty.call(
+    typedGlobalThis,
+    'litNonce'
+  );
+  if (nonce === undefined) {
+    delete typedGlobalThis.litNonce;
+  } else {
+    typedGlobalThis.litNonce = nonce;
+  }
+  return () => {
+    if (hadNonceBeforeOverride) {
+      typedGlobalThis.litNonce = previousNonce;
+    } else {
+      delete typedGlobalThis.litNonce;
+    }
+  };
+};
 
 export const noSsrTemplate = html`<test-simple></test-simple><no-ssr></no-ssr>`;

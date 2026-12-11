@@ -342,6 +342,69 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     );
   });
 
+  test('element styles emit CSP nonce from renderInfo.nonce', async () => {
+    const {render, templateWithStylesheet} = await setup();
+    const result = await render(templateWithStylesheet, {nonce: 'req-nonce'});
+    assert.ok(
+      result.includes(
+        '<style nonce="req-nonce">.sheet-rule { color: red }.css-result-rule { color: blue }</style>'
+      ),
+      `expected nonce attribute on <style>, got: ${result}`
+    );
+  });
+
+  test('element styles fall back to globalThis.litNonce', async () => {
+    const {render, templateWithStylesheet, setupLitNonce} = await setup();
+    const reset = setupLitNonce('global-nonce');
+    try {
+      const result = await render(templateWithStylesheet);
+      assert.ok(
+        result.includes(
+          '<style nonce="global-nonce">.sheet-rule { color: red }.css-result-rule { color: blue }</style>'
+        ),
+        `expected globalThis.litNonce on <style>, got: ${result}`
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('renderInfo.nonce overrides globalThis.litNonce', async () => {
+    const {render, templateWithStylesheet, setupLitNonce} = await setup();
+    const reset = setupLitNonce('global-nonce');
+    try {
+      const overrideResult = await render(templateWithStylesheet, {
+        nonce: 'override-nonce',
+      });
+      assert.ok(
+        overrideResult.includes('<style nonce="override-nonce">'),
+        `expected renderInfo.nonce to take precedence, got: ${overrideResult}`
+      );
+      const suppressedResult = await render(templateWithStylesheet, {
+        nonce: '',
+      });
+      assert.ok(
+        suppressedResult.includes(
+          '<style>.sheet-rule { color: red }.css-result-rule { color: blue }</style>'
+        ),
+        `expected empty renderInfo.nonce to suppress globalThis.litNonce, got: ${suppressedResult}`
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('element styles escape HTML characters in CSP nonce', async () => {
+    const {render, templateWithStylesheet} = await setup();
+    const result = await render(templateWithStylesheet, {
+      nonce: 'a"b<c>&d',
+    });
+    assert.ok(
+      result.includes('<style nonce="a&quot;b&lt;c&gt;&amp;d">'),
+      `expected escaped nonce attribute, got: ${result}`
+    );
+  });
+
   test('element with property', async () => {
     const {render, elementWithProperty} = await setup();
     const result = await render(elementWithProperty);
