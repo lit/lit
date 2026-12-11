@@ -81,6 +81,46 @@ for (const lang of languages) {
       assert.equal(module3.declarations.length, 2);
     });
 
+    test('asset imports a bundler resolves do not produce diagnostics', () => {
+      analyzer.setFile('/dep1', `export class Bar {}`);
+      analyzer.setFile(
+        '/module',
+        `import {Bar} from './dep1.js';
+          import styles from './module.css?inline';
+          import './global.css';
+          import icon from './icon.svg?raw#frag';
+          export class Foo extends Bar {};
+          export {styles, icon};`
+      );
+      const module = analyzer.getModule(
+        getSourceFilename('/module', lang) as AbsolutePath
+      );
+      assert.deepEqual([...analyzer.getDiagnostics()], []);
+      assert.deepEqual(
+        [...module.dependencies].map((d) => path.basename(d)),
+        [path.basename(getSourceFilename('/dep1', lang))]
+      );
+    });
+
+    test('unresolvable script imports still produce diagnostics', () => {
+      analyzer.setFile(
+        '/module',
+        `import {Bar} from './missing.js';
+          import 'missing-package';
+          export class Foo extends Bar {};`
+      );
+      analyzer.getModule(getSourceFilename('/module', lang) as AbsolutePath);
+      const messages = [...analyzer.getDiagnostics()].map((d) =>
+        typeof d.messageText === 'string'
+          ? d.messageText
+          : d.messageText.messageText
+      );
+      assert.deepEqual(messages, [
+        'Could not resolve specifier ./missing.js to filesystem path.',
+        'Could not resolve specifier missing-package to filesystem path.',
+      ]);
+    });
+
     test('getModule returns same model when direct dependency unchanged, different when changed', () => {
       analyzer.setFile('/dep1', `export class Bar { bar = 1; }`);
       analyzer.setFile(

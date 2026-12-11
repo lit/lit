@@ -172,7 +172,7 @@ export const getModule = (
         getExportAssignmentVariableDeclarationInfo(statement, analyzer)
       );
     } else if (ts.isImportDeclaration(statement)) {
-      const path = getPathForModuleSpecifierExpression(
+      const path = getPathForImportSpecifierExpression(
         statement.moduleSpecifier,
         analyzer
       );
@@ -349,9 +349,39 @@ export const getPathForModuleSpecifierExpression = (
 };
 
 /**
- * Resolve a module specifier to an absolute path on disk.
+ * Extensions of modules TypeScript itself can resolve. A specifier ending in
+ * any other extension (after stripping a `?query` or `#hash`) names an asset
+ * such as a stylesheet, which only a bundler can load.
  */
-export const getPathForModuleSpecifier = (
+const scriptExtensions = new Set([
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.jsx',
+  '.ts',
+  '.mts',
+  '.cts',
+  '.tsx',
+  '.json',
+]);
+
+/**
+ * Whether a module specifier names a bundler-handled asset rather than a
+ * script module, for example `./styles.css`, `./styles.css?inline` or
+ * `./icon.svg?raw`. Bare specifiers without an extension, like `lit`, are
+ * script modules.
+ */
+const isAssetSpecifier = (specifier: string): boolean => {
+  const path = specifier.replace(/[?#].*$/, '');
+  const lastSegment = path.slice(path.lastIndexOf('/') + 1);
+  const dot = lastSegment.lastIndexOf('.');
+  if (dot <= 0) {
+    return false;
+  }
+  return !scriptExtensions.has(lastSegment.slice(dot).toLowerCase());
+};
+
+const resolveModuleSpecifier = (
   specifier: string,
   location: ts.Node,
   analyzer: AnalyzerInterface
@@ -362,6 +392,37 @@ export const getPathForModuleSpecifier = (
     analyzer.commandLine.options,
     analyzer.fs
   ).resolvedModule?.resolvedFileName;
+  return resolvedPath === undefined
+    ? undefined
+    : (analyzer.path.normalize(resolvedPath) as AbsolutePath);
+};
+
+/**
+ * Resolves the specifier of an `import` statement to the absolute path of the
+ * dependency it names. An asset import (see `isAssetSpecifier`) that
+ * TypeScript cannot resolve returns undefined without a diagnostic: it cannot
+ * contain declarations, so the module does not depend on it for analysis.
+ */
+const getPathForImportSpecifierExpression = (
+  specifierExpression: ts.Expression,
+  analyzer: AnalyzerInterface
+): AbsolutePath | undefined => {
+  const specifier = getSpecifierString(specifierExpression);
+  if (isAssetSpecifier(specifier)) {
+    return resolveModuleSpecifier(specifier, specifierExpression, analyzer);
+  }
+  return getPathForModuleSpecifier(specifier, specifierExpression, analyzer);
+};
+
+/**
+ * Resolve a module specifier to an absolute path on disk.
+ */
+export const getPathForModuleSpecifier = (
+  specifier: string,
+  location: ts.Node,
+  analyzer: AnalyzerInterface
+): AbsolutePath | undefined => {
+  const resolvedPath = resolveModuleSpecifier(specifier, location, analyzer);
   if (resolvedPath === undefined) {
     analyzer.addDiagnostic(
       createDiagnostic({
@@ -373,7 +434,7 @@ export const getPathForModuleSpecifier = (
     );
     return undefined;
   }
-  return analyzer.path.normalize(resolvedPath) as AbsolutePath;
+  return resolvedPath;
 };
 
 /**
