@@ -1,5 +1,17 @@
 # @lit-labs/analyzer
 
+## 0.14.3
+
+### Patch Changes
+
+- [#24](https://github.com/Ocean-Industries-Concept-Lab/lit/pull/24) [`9163d0df122cb71c58284d3109eae4c0fee236ab`](https://github.com/Ocean-Industries-Concept-Lab/lit/commit/9163d0df122cb71c58284d3109eae4c0fee236ab) Thanks [@tibnor](https://github.com/tibnor)! - Stop reporting `Could not resolve specifier … to filesystem path` for `import` statements of bundler-handled assets, such as `./styles.css?inline`, `./global.css` or `./icon.svg?raw`. TypeScript cannot resolve these to a file, and they cannot hold declarations, so the analyzer now skips them quietly. An unresolvable script import (`./missing.js`, `missing-package`) and an unresolvable re-export are still reported.
+
+## 0.14.2
+
+### Patch Changes
+
+- [#1](https://github.com/Ocean-Industries-Concept-Lab/lit/pull/1) [`ac2284eec90772c1fb6132c98b7d40fb50e218e0`](https://github.com/Ocean-Industries-Concept-Lab/lit/commit/ac2284eec90772c1fb6132c98b7d40fb50e218e0) Thanks [@tibnor](https://github.com/tibnor)! - Use javascript path instead of windows path on module path
+
 ## 0.14.0
 
 ### Minor Changes
