@@ -1,6 +1,6 @@
 {
   "name": "@oicl-lit/analyzer",
-  "version": "0.14.2",
+  "version": "0.14.3",
   "publishConfig": {
     "access": "public"
   },
