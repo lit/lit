@@ -15,11 +15,29 @@ import {
 } from '../directive.js';
 
 /**
- * A key-value set of class names to truthy values.
+ * A key-value set of class names to truthy values. Keys may contain
+ * multiple whitespace-separated class names.
  */
 export interface ClassInfo {
   [name: string]: string | boolean | number;
 }
+
+/**
+ * Expands whitespace-separated class names in the keys of `classInfo` into
+ * individual class names. If a class name appears in multiple keys, the
+ * last value wins.
+ */
+const expandClassInfo = (classInfo: ClassInfo): Map<string, boolean> => {
+  const classes = new Map<string, boolean>();
+  for (const name in classInfo) {
+    for (const className of name.split(/\s+/)) {
+      if (className !== '') {
+        classes.set(className, !!classInfo[name]);
+      }
+    }
+  }
+  return classes;
+};
 
 class ClassMapDirective extends Directive {
   /**
@@ -47,8 +65,9 @@ class ClassMapDirective extends Directive {
     // Add spaces to ensure separation from static classes
     return (
       ' ' +
-      Object.keys(classInfo)
-        .filter((key) => classInfo[key])
+      [...expandClassInfo(classInfo)]
+        .filter(([, value]) => value)
+        .map(([name]) => name)
         .join(' ') +
       ' '
     );
@@ -66,8 +85,8 @@ class ClassMapDirective extends Directive {
             .filter((s) => s !== '')
         );
       }
-      for (const name in classInfo) {
-        if (classInfo[name] && !this._staticClasses?.has(name)) {
+      for (const [name, value] of expandClassInfo(classInfo)) {
+        if (value && !this._staticClasses?.has(name)) {
           this._previousClasses.add(name);
         }
       }
@@ -75,20 +94,20 @@ class ClassMapDirective extends Directive {
     }
 
     const classList = part.element.classList;
+    const classes = expandClassInfo(classInfo);
 
     // Remove old classes that no longer apply
     for (const name of this._previousClasses) {
-      if (!(name in classInfo)) {
+      if (!classes.has(name)) {
         classList.remove(name);
-        this._previousClasses!.delete(name);
+        this._previousClasses.delete(name);
       }
     }
 
     // Add or remove classes based on their classMap value
-    for (const name in classInfo) {
+    for (const [name, value] of classes) {
       // We explicitly want a loose truthy check of `value` because it seems
       // more convenient that '' and 0 are skipped.
-      const value = !!classInfo[name];
       if (
         value !== this._previousClasses.has(name) &&
         !this._staticClasses?.has(name)
@@ -98,7 +117,7 @@ class ClassMapDirective extends Directive {
           this._previousClasses.add(name);
         } else {
           classList.remove(name);
-          this._previousClasses.delete(name);
+          this._previousClasses!.delete(name);
         }
       }
     }
@@ -113,7 +132,8 @@ class ClassMapDirective extends Directive {
  * the attribute. It takes each property in the `classInfo` argument and adds
  * the property name to the element's `classList` if the property value is
  * truthy; if the property value is falsy, the property name is removed from
- * the element's `class`.
+ * the element's `class`. Keys may contain multiple whitespace-separated
+ * class names, which are applied or removed individually.
  *
  * For example `{foo: bar}` applies the class `foo` if the value of `bar` is
  * truthy.
