@@ -132,6 +132,50 @@ suite('classMap directive', () => {
     assert.isTrue(el.classList.contains('cc'));
   });
 
+  test('supports whitespace-separated class names in keys', () => {
+    renderClassMapStatic({'foo bar': true, 'baz qux': false});
+    const el = container.firstElementChild!;
+    assert.isTrue(el.classList.contains('aa'));
+    assert.isTrue(el.classList.contains('foo'));
+    assert.isTrue(el.classList.contains('bar'));
+    assert.isFalse(el.classList.contains('baz'));
+    assert.isFalse(el.classList.contains('qux'));
+    assert.isTrue(el.classList.contains('bb'));
+    renderClassMapStatic({'foo bar': false, 'baz qux': true});
+    assert.isTrue(el.classList.contains('aa'));
+    assert.isFalse(el.classList.contains('foo'));
+    assert.isFalse(el.classList.contains('bar'));
+    assert.isTrue(el.classList.contains('baz'));
+    assert.isTrue(el.classList.contains('qux'));
+    assert.isTrue(el.classList.contains('bb'));
+    renderClassMapStatic({});
+    assert.isTrue(el.classList.contains('aa'));
+    assert.isFalse(el.classList.contains('baz'));
+    assert.isFalse(el.classList.contains('qux'));
+    assert.isTrue(el.classList.contains('bb'));
+  });
+
+  test('last value wins for conflicting class names', () => {
+    renderClassMap({
+      'foo bar': true,
+      bar: false,
+      'baz qux': false,
+      qux: true,
+    });
+    const el = container.firstElementChild!;
+    assert.isTrue(el.classList.contains('foo'));
+    assert.isFalse(el.classList.contains('bar'));
+    assert.isFalse(el.classList.contains('baz'));
+    assert.isTrue(el.classList.contains('qux'));
+    renderClassMap({'foo bar': false, bar: true});
+    assert.isFalse(el.classList.contains('foo'));
+    assert.isTrue(el.classList.contains('bar'));
+    assert.isFalse(el.classList.contains('qux'));
+    renderClassMap({bar: false, 'foo bar': true});
+    assert.isTrue(el.classList.contains('foo'));
+    assert.isTrue(el.classList.contains('bar'));
+  });
+
   test('throws when used on non-class attribute', () => {
     assert.throws(() => {
       render(html`<div id="${classMap({})}"></div>`, container);
