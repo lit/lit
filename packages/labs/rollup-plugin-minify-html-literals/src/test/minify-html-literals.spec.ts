@@ -559,6 +559,49 @@ suite('minify-html-literals', () => {
     );
   });
 
+  test('should preserve HTML comments containing template expressions', async () => {
+    assert.equal(
+      await minifyHTMLLiterals('html`<!-- ${42} -->`', {fileName: 'test.js'}),
+      null
+    );
+
+    const source = `
+      function render(a, b) {
+        return html\`
+          <!-- plain comment -->
+          <!--! bang comment -->
+          <!-- #hash comment -->
+          <div>
+            <!-- \${a} -->
+            <!-- value: \${b} -->
+            <!-- @TEMPLATE_EXPRESSION(); \${a} \${b} -->
+          </div>
+        \`;
+      }
+    `;
+    const expected = `
+      function render(a, b) {
+        return html\`<!--! bang comment --><!-- #hash comment --><div><!-- \${a} --><!-- value: \${b} --><!-- @TEMPLATE_EXPRESSION(); \${a} \${b} --></div>\`;
+      }
+    `;
+    const result = await minifyHTMLLiterals(source, {fileName: 'test.js'});
+    assert.equal(result!.code, expected);
+  });
+
+  test('should preserve expression comments alongside custom ignoreCustomComments', async () => {
+    const source = `html\`<!--keep--><!--! removed --><!-- plain --><!-- \${42} --><div>  hi  </div>\`;`;
+    const result = await minifyHTMLLiterals(source, {
+      fileName: 'test.js',
+      minifyOptions: {
+        ignoreCustomComments: [/^keep/],
+      },
+    });
+    assert.equal(
+      result!.code,
+      `html\`<!--keep--><!-- \${42} --><div>hi</div>\`;`
+    );
+  });
+
   suite('options', () => {
     let minifyHTMLSpy: Sinon.SinonSpy;
 
