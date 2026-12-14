@@ -16,7 +16,9 @@ import {
 
 /**
  * A key-value set of class names to truthy values. Keys may contain
- * multiple whitespace-separated class names.
+ * multiple whitespace-separated class names. If a class name appears in
+ * multiple keys, the last value wins, including a later falsy value
+ * overriding an earlier truthy one.
  */
 export interface ClassInfo {
   [name: string]: string | boolean | number;
@@ -30,9 +32,10 @@ export interface ClassInfo {
 const expandClassInfo = (classInfo: ClassInfo): Map<string, boolean> => {
   const classes = new Map<string, boolean>();
   for (const name in classInfo) {
+    const value = !!classInfo[name];
     for (const className of name.split(/\s+/)) {
       if (className !== '') {
-        classes.set(className, !!classInfo[name]);
+        classes.set(className, value);
       }
     }
   }
@@ -62,15 +65,11 @@ class ClassMapDirective extends Directive {
   }
 
   render(classInfo: ClassInfo) {
+    const enabledClasses = [...expandClassInfo(classInfo)]
+      .filter(([, value]) => value)
+      .map(([name]) => name);
     // Add spaces to ensure separation from static classes
-    return (
-      ' ' +
-      [...expandClassInfo(classInfo)]
-        .filter(([, value]) => value)
-        .map(([name]) => name)
-        .join(' ') +
-      ' '
-    );
+    return ' ' + enabledClasses.join(' ') + ' ';
   }
 
   override update(part: AttributePart, [classInfo]: DirectiveParameters<this>) {
@@ -133,7 +132,9 @@ class ClassMapDirective extends Directive {
  * the property name to the element's `classList` if the property value is
  * truthy; if the property value is falsy, the property name is removed from
  * the element's `class`. Keys may contain multiple whitespace-separated
- * class names, which are applied or removed individually.
+ * class names, which are applied or removed individually. If a class name
+ * appears in multiple keys, the last value wins, including a later falsy
+ * value overriding an earlier truthy one.
  *
  * For example `{foo: bar}` applies the class `foo` if the value of `bar` is
  * truthy.
