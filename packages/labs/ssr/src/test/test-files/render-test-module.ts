@@ -742,20 +742,16 @@ export class NoSsr extends LitElement {
 export const setupLitNonce = (nonce: string | undefined): (() => void) => {
   const typedGlobalThis = globalThis as {litNonce?: string};
   const previousNonce = typedGlobalThis.litNonce;
-  const hadNonceBeforeOverride = Object.prototype.hasOwnProperty.call(
-    typedGlobalThis,
-    'litNonce'
-  );
   if (nonce === undefined) {
     delete typedGlobalThis.litNonce;
   } else {
     typedGlobalThis.litNonce = nonce;
   }
   return () => {
-    if (hadNonceBeforeOverride) {
-      typedGlobalThis.litNonce = previousNonce;
-    } else {
+    if (previousNonce === undefined) {
       delete typedGlobalThis.litNonce;
+    } else {
+      typedGlobalThis.litNonce = previousNonce;
     }
   };
 };
