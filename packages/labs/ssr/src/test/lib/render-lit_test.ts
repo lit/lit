@@ -982,6 +982,119 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     }
   });
 
+  test('event path uses bound slot name', async () => {
+    const {render, eventBoundSlotName, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      const result = await render(eventBoundSlotName);
+      assert.ok(result.includes('<slot data-x="x" name="pre-a"></slot>'));
+      assert.equal(
+        structuredClone(eventPath).filter((entry) => entry.startsWith('slot')),
+        [
+          'slot[name=pre-a]{id:2,host:test-events-bound-slot-name}/capture/CAPTURING_PHASE/test-events-child{id:1}',
+          'slot[name=pre-a]{id:2,host:test-events-bound-slot-name}/non-capture/BUBBLING_PHASE/test-events-child{id:1}',
+          'slot{id:4,host:test-events-bound-slot-name}/capture/CAPTURING_PHASE/test-events-child{id:3}',
+          'slot{id:4,host:test-events-bound-slot-name}/non-capture/BUBBLING_PHASE/test-events-child{id:3}',
+        ]
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('event path uses bound slot name property', async () => {
+    const {render, eventBoundSlotNameProperty, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      const result = await render(eventBoundSlotNameProperty);
+      assert.ok(result.includes('<slot name="a"></slot>'));
+      assert.equal(
+        structuredClone(eventPath).filter((entry) => entry.startsWith('slot')),
+        [
+          'slot[name=a]{id:2,host:test-events-bound-slot-name-property}/capture/CAPTURING_PHASE/test-events-child{id:1}',
+          'slot[name=a]{id:2,host:test-events-bound-slot-name-property}/non-capture/BUBBLING_PHASE/test-events-child{id:1}',
+          'slot{id:4,host:test-events-bound-slot-name-property}/capture/CAPTURING_PHASE/test-events-child{id:3}',
+          'slot{id:4,host:test-events-bound-slot-name-property}/non-capture/BUBBLING_PHASE/test-events-child{id:3}',
+        ]
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('event path uses bound slot attribute', async () => {
+    const {render, eventBoundSlotAttribute, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      const result = await render(eventBoundSlotAttribute);
+      assert.ok(result.includes('slot="a"'));
+      assert.equal(
+        structuredClone(eventPath).filter((entry) => entry.startsWith('slot')),
+        [
+          // <test-events-child slot=${'a'}>
+          'slot[name=a]{id:2,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:1}',
+          'slot[name=a]{id:2,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:1}',
+          // <test-events-child slot=${nothing}> goes to the unnamed slot
+          'slot{id:4,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:3}',
+          'slot{id:4,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:3}',
+          // Child of <div slot=${'a'}>
+          'slot[name=a]{id:2,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:5}',
+          'slot[name=a]{id:2,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:5}',
+          // <test-events-child .slot=${'a'}>
+          'slot[name=a]{id:2,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:6}',
+          'slot[name=a]{id:2,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:6}',
+          // <test-events-child slot=""> goes to the unnamed slot
+          'slot{id:4,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:7}',
+          'slot{id:4,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:7}',
+        ]
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('event path uses bound slot name and bound slot attribute on a slot', async () => {
+    const {render, eventBoundSlotRetarget, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      await render(eventBoundSlotRetarget);
+      assert.equal(
+        structuredClone(eventPath).filter((entry) => entry.startsWith('slot')),
+        [
+          'slot[name=b]{id:3,host:test-events-intermediate}/capture/CAPTURING_PHASE/test-events-child{id:2}',
+          'slot[name=a]{id:4,host:test-events-bound-slot-retarget}/capture/CAPTURING_PHASE/test-events-child{id:2}',
+          'slot[name=a]{id:4,host:test-events-bound-slot-retarget}/non-capture/BUBBLING_PHASE/test-events-child{id:2}',
+          'slot[name=b]{id:3,host:test-events-intermediate}/non-capture/BUBBLING_PHASE/test-events-child{id:2}',
+        ]
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('bound slot attribute directive is only resolved once', async () => {
+    const {
+      render,
+      eventBoundSlotDirective,
+      getBoundSlotDirectiveCalls,
+      setupEvents,
+    } = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      await render(eventBoundSlotDirective);
+      assert.is(getBoundSlotDirectiveCalls(), 1);
+      assert.equal(
+        structuredClone(eventPath).filter((entry) => entry.startsWith('slot')),
+        [
+          'slot[name=a]{id:2,host:test-events-two-slots}/capture/CAPTURING_PHASE/test-events-child{id:1}',
+          'slot[name=a]{id:2,host:test-events-two-slots}/non-capture/BUBBLING_PHASE/test-events-child{id:1}',
+        ]
+      );
+    } finally {
+      reset();
+    }
+  });
+
   test('enableUpdating is prevented from being called', async () => {
     const {
       render,

@@ -6,6 +6,7 @@
  */
 
 import {html, mathml, svg, nothing} from 'lit';
+import {Directive, directive} from 'lit/directive.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {classMap} from 'lit/directives/class-map.js';
 import {ref, createRef} from 'lit/directives/ref.js';
@@ -459,6 +460,48 @@ export class TestEventsParentRetarget extends EventTargetTestBase {
   }
 }
 
+@customElement('test-events-two-slots')
+export class TestEventsTwoSlots extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<slot name="a"></slot><slot name=""></slot>`;
+  }
+}
+
+@customElement('test-events-bound-slot-name')
+export class TestEventsBoundSlotName extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<slot data-x=${'x'} name="pre-${'a'}"></slot><slot></slot>`;
+  }
+}
+
+@customElement('test-events-bound-slot-name-property')
+export class TestEventsBoundSlotNameProperty extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<slot .name=${'a'}></slot><slot></slot>`;
+  }
+}
+
+@customElement('test-events-bound-slot-retarget')
+export class TestEventsBoundSlotRetarget extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<test-events-intermediate><slot name=${'a'} slot=${'b'}></slot></test-events-intermediate>`;
+  }
+}
+
+let boundSlotDirectiveCalls = 0;
+class BoundSlotDirective extends Directive {
+  render(value: string) {
+    boundSlotDirectiveCalls++;
+    return value;
+  }
+}
+const boundSlotDirective = directive(BoundSlotDirective);
+export const getBoundSlotDirectiveCalls = () => boundSlotDirectiveCalls;
+
 // prettier-ignore
 export const eventParentAndSingleChildWithoutValue = html`<test-events-parent><test-events-child></test-events-child></test-events-parent>`;
 
@@ -503,6 +546,21 @@ export const eventNestedSlotWithNamedAndUnnamedSlotChild = html`<test-events-nes
 
 // prettier-ignore
 export const eventNestedDuplicateSlotNames = html`<test-events-parent-retarget><test-events-child slot="a"></test-events-child></test-events-parent-retarget>`;
+
+// prettier-ignore
+export const eventBoundSlotName = html`<test-events-bound-slot-name><test-events-child slot="pre-a"></test-events-child><test-events-child></test-events-child></test-events-bound-slot-name>`;
+
+// prettier-ignore
+export const eventBoundSlotNameProperty = html`<test-events-bound-slot-name-property><test-events-child slot="a"></test-events-child><test-events-child></test-events-child></test-events-bound-slot-name-property>`;
+
+// prettier-ignore
+export const eventBoundSlotAttribute = html`<test-events-two-slots><test-events-child data-x=${'x'} slot=${'a'}></test-events-child><test-events-child slot=${nothing}></test-events-child><div slot=${'a'}><test-events-child></test-events-child></div><test-events-child .slot=${'a'}></test-events-child><test-events-child slot=""></test-events-child></test-events-two-slots>`;
+
+// prettier-ignore
+export const eventBoundSlotRetarget = html`<test-events-bound-slot-retarget><test-events-child slot="a"></test-events-child></test-events-bound-slot-retarget>`;
+
+// prettier-ignore
+export const eventBoundSlotDirective = html`<test-events-two-slots><test-events-child slot=${boundSlotDirective('a')}></test-events-child></test-events-two-slots>`;
 
 /* Directives */
 
