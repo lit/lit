@@ -187,11 +187,32 @@ type CustomElementClosedOp = {
 };
 
 /**
+ * A bound attribute that determines a slot name, either the `name`
+ * attribute of a `<slot>` element or the `slot` attribute of an element
+ * slotted into a custom element. The slot name is only known once the
+ * attribute value is resolved at render time, so the binding is recorded
+ * here and resolved when the corresponding open operation runs, which is
+ * before the attribute part itself is rendered.
+ */
+type SlotNameBinding = {
+  ctor: typeof AttributePart;
+  name: string;
+  strings: Array<string>;
+  tagName: string;
+  /**
+   * Offset from the part index at the start of the element's attributes
+   * to the first value of this attribute binding.
+   */
+  valueOffset: number;
+};
+
+/**
  * Operation to mark an open slot.
  */
 type SlotElementOpenOp = {
   type: 'slot-element-open';
   name: string | undefined;
+  boundName?: SlotNameBinding;
 };
 
 /**
@@ -210,6 +231,7 @@ type SlotElementCloseOp = {
 type SlottedElementOpenOp = {
   type: 'slotted-element-open';
   name: string | undefined;
+  boundName?: SlotNameBinding;
 };
 
 /**
@@ -318,6 +340,22 @@ const REGEXP_TEMPLATE_HAS_TOP_LEVEL_PAGE_TAG =
  * - `custom-element-close`
  *   - Pop the CE `instance`+`renderer` off the `customElementInstanceStack`
  */
+/**
+ * The unnamed slot is represented by `undefined`, so an empty slot name
+ * (e.g. `<slot name="">` or `slot=""`) is normalized to `undefined`.
+ */
+const normalizeSlotName = (name: string | undefined) =>
+  name === '' ? undefined : name;
+
+const attributePartCtor = (prefix: string | undefined) =>
+  prefix === '.'
+    ? PropertyPart
+    : prefix === '?'
+      ? BooleanAttributePart
+      : prefix === '@'
+        ? EventPart
+        : AttributePart;
+
 const getTemplateOpcodes = (result: TemplateResult) => {
   const template = templateCache.get(result.strings);
   if (template !== undefined) {
@@ -432,6 +470,58 @@ const getTemplateOpcodes = (result: TemplateResult) => {
 
         const tagName = node.tagName;
 
+        // Finds the attribute that determines a slot name for this
+        // element: the `slot` attribute for an element slotted into a
+        // custom element, or the `name` attribute for a `<slot>` element.
+        // The attribute may be static, in which case its value is the slot
+        // name, or bound (e.g. `slot=${...}` or `<slot name=${...}>`), in
+        // which case the binding is recorded so that it can be resolved
+        // at render time. Bound attributes are not visible as static
+        // attributes, as their names carry the bound attribute suffix.
+        const getSlotName = (
+          targetName: string
+        ): {name: string | undefined; boundName?: SlotNameBinding} => {
+          let valueOffset = 0;
+          let boundAttrIndex = attrIndex;
+          for (const attr of node.attrs) {
+            if (attr.name.endsWith(boundAttributeSuffix)) {
+              const strings = attr.value.split(marker);
+              // We store the case-sensitive name from `attrNames`
+              // (generated while parsing the template strings); note that
+              // this assumes parse5 attribute ordering matches string
+              // ordering
+              const rawName = attrNames[boundAttrIndex++];
+              const [, prefix, caseSensitiveName] = /([.?@])?(.*)/.exec(
+                rawName as string
+              )!;
+              if (
+                prefix !== '@' &&
+                (prefix === '.'
+                  ? caseSensitiveName === targetName
+                  : caseSensitiveName.toLowerCase() === targetName)
+              ) {
+                return {
+                  name: undefined,
+                  boundName: {
+                    ctor: attributePartCtor(prefix),
+                    name: caseSensitiveName,
+                    strings,
+                    tagName: tagName.toUpperCase(),
+                    valueOffset,
+                  },
+                };
+              }
+              valueOffset += strings.length - 1;
+            } else if (attr.name.startsWith(marker)) {
+              // Element part
+              valueOffset += 1;
+            } else if (attr.name === targetName) {
+              return {name: normalizeSlotName(attr.value)};
+            }
+          }
+          return {name: undefined};
+        };
+
         if (
           node.parentNode &&
           isElementNode(node.parentNode) &&
@@ -442,7 +532,7 @@ const getTemplateOpcodes = (result: TemplateResult) => {
           // event tree with the association of the slot path.
           ops.push({
             type: 'slotted-element-open',
-            name: node.attrs.find((a) => a.name === 'slot')?.value,
+            ...getSlotName('slot'),
           });
         }
 
@@ -469,7 +559,7 @@ const getTemplateOpcodes = (result: TemplateResult) => {
             type: 'slot-element-open',
             // Name is either assigned the slot name or undefined for
             // an unnamed slot.
-            name: node.attrs.find((a) => a.name === 'name')?.value,
+            ...getSlotName('name'),
           });
         }
         const attrInfo = node.attrs.map((attr) => {
@@ -530,14 +620,7 @@ const getTemplateOpcodes = (result: TemplateResult) => {
                 type: 'attribute-part',
                 index: nodeIndex,
                 name: caseSensitiveName,
-                ctor:
-                  prefix === '.'
-                    ? PropertyPart
-                    : prefix === '?'
-                      ? BooleanAttributePart
-                      : prefix === '@'
-                        ? EventPart
-                        : AttributePart,
+                ctor: attributePartCtor(prefix),
                 strings,
                 tagName: tagName.toUpperCase(),
                 useCustomElementInstance: node.isDefinedCustomElement,
@@ -819,6 +902,60 @@ function renderTemplateResult(
   let partIndex = 0;
   const renderResult: ThunkedRenderResult = [];
 
+  /**
+   * Committed values of attribute parts that were resolved early to
+   * determine a slot name, keyed by the index of the attribute part's
+   * first value. The attribute part reuses the committed value so that
+   * directives are only resolved once.
+   */
+  const preResolvedAttributeValues = new Map<number, unknown>();
+
+  /**
+   * Resolves the slot name for a `slot-element-open` or
+   * `slotted-element-open` operation. For a bound slot name, this runs
+   * before the attribute part itself is rendered, so the value is read
+   * from `result.values` at the offset recorded in the operation; at
+   * that point `partIndex` points at the first value of the element's
+   * attributes.
+   */
+  const resolveSlotName = (op: SlotElementOpenOp | SlottedElementOpenOp) => {
+    const boundName = op.boundName;
+    if (boundName === undefined) {
+      return op.name;
+    }
+    const valueIndex = partIndex + boundName.valueOffset;
+    const part = new boundName.ctor(
+      {tagName: boundName.tagName} as HTMLElement,
+      boundName.name,
+      boundName.strings,
+      connectedDisconnectable(),
+      {}
+    );
+    const value =
+      part.strings === undefined ? result.values[valueIndex] : result.values;
+    patchAnyDirectives(part, value, valueIndex);
+    const committedValue = getAttributePartCommittedValue(
+      part,
+      value,
+      valueIndex
+    );
+    preResolvedAttributeValues.set(valueIndex, committedValue);
+    if (
+      committedValue === nothing ||
+      committedValue === noChange ||
+      boundName.ctor === BooleanAttributePart
+    ) {
+      // The attribute is absent, or present with an empty value for a
+      // boolean attribute binding; both are the unnamed slot.
+      return undefined;
+    }
+    return normalizeSlotName(
+      committedValue == null && boundName.ctor === AttributePart
+        ? ''
+        : String(committedValue)
+    );
+  };
+
   for (const op of ops) {
     switch (op.type) {
       case 'text':
@@ -858,14 +995,19 @@ And the inner template was:
             connectedDisconnectable(),
             {}
           );
-          const value =
-            part.strings === undefined
-              ? result.values[partIndex]
-              : result.values;
-          patchAnyDirectives(part, value, partIndex);
           let committedValue: unknown = noChange;
-          // Values for EventParts are never emitted
-          if (!(part.type === PartType.EVENT)) {
+          if (preResolvedAttributeValues.has(partIndex)) {
+            // This attribute part was already resolved to determine a
+            // slot name; reuse its committed value.
+            committedValue = preResolvedAttributeValues.get(partIndex);
+            preResolvedAttributeValues.delete(partIndex);
+          } else if (!(part.type === PartType.EVENT)) {
+            // Values for EventParts are never emitted
+            const value =
+              part.strings === undefined
+                ? result.values[partIndex]
+                : result.values;
+            patchAnyDirectives(part, value, partIndex);
             committedValue = getAttributePartCommittedValue(
               part,
               value,
@@ -1036,13 +1178,14 @@ And the inner template was:
             // host element to the corresponding slot.
             const slots = ((host.element as EventTargetShimMeta).__slots ??=
               new Map());
-            // op.name is either the slot name or undefined, which represents
-            // the unnamed slot case.
+            // The slot name is either the (possibly bound) slot name or
+            // undefined, which represents the unnamed slot case.
+            const name = resolveSlotName(op);
             const element = new HTMLSlotElement();
-            element.name = op.name ?? '';
+            element.name = name ?? '';
             addElementToEventPath(element, renderInfo);
-            if (!slots.has(op.name)) {
-              slots.set(op.name, element);
+            if (!slots.has(name)) {
+              slots.set(name, element);
             }
             renderInfo.eventTargetStack.push(element);
           }
@@ -1056,7 +1199,7 @@ And the inner template was:
         break;
       case 'slotted-element-open':
         renderResult.push(() => {
-          renderInfo.slotStack.push(op.name);
+          renderInfo.slotStack.push(resolveSlotName(op));
         });
         break;
       case 'slotted-element-close':

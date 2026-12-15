@@ -112,7 +112,7 @@ const reflectedAttributesSource: (string | string[])[][] = [
   ['min', ['input', 'meter']],
   ['multiple', ['input', 'select']],
   ['muted', ['audio', 'video']],
-  ['name', ['button', 'form', 'fieldset', 'iframe', 'input', /*'keygen',*/ 'object', 'output', 'select', 'textarea', 'map', 'meta', 'param']],
+  ['name', ['button', 'form', 'fieldset', 'iframe', 'input', /*'keygen',*/ 'object', 'output', 'select', 'textarea', 'map', 'meta', 'param', 'slot']],
   [['novalidate', 'noValidate'], ['form']],
   ['open', ['details']],
   ['optimum', ['meter']],
