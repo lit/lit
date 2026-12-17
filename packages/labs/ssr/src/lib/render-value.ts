@@ -139,6 +139,7 @@ type AttributePartOp = {
   strings: Array<string>;
   tagName: string;
   useCustomElementInstance?: boolean;
+  slotBinding?: 'slot' | 'slot-name';
 };
 
 /**
@@ -431,12 +432,12 @@ const getTemplateOpcodes = (result: TemplateResult) => {
         let boundAttributesCount = 0;
 
         const tagName = node.tagName;
-
-        if (
-          node.parentNode &&
+        const isSlottedElement =
+          node.parentNode != null &&
           isElementNode(node.parentNode) &&
-          node.parentNode.isDefinedCustomElement
-        ) {
+          node.parentNode.isDefinedCustomElement === true;
+
+        if (isSlottedElement) {
           // When the parent node is a custom element we check for the presence
           // or absence of the slot attribute. This allows us to track the
           // event tree with the association of the slot path.
@@ -515,6 +516,14 @@ const getTemplateOpcodes = (result: TemplateResult) => {
               const [, prefix, caseSensitiveName] = /([.?@])?(.*)/.exec(
                 name as string
               )!;
+              let slotBinding: 'slot' | 'slot-name' | undefined;
+              if (isAttrBinding && prefix === undefined) {
+                if (isSlottedElement && caseSensitiveName === 'slot') {
+                  slotBinding = 'slot';
+                } else if (tagName === 'slot' && caseSensitiveName === 'name') {
+                  slotBinding = 'slot-name';
+                }
+              }
               if (!hydratable) {
                 if (prefix === '.') {
                   throw new Error(
@@ -541,6 +550,7 @@ const getTemplateOpcodes = (result: TemplateResult) => {
                 strings,
                 tagName: tagName.toUpperCase(),
                 useCustomElementInstance: node.isDefinedCustomElement,
+                slotBinding,
               });
             } else {
               if (!hydratable) {
@@ -875,6 +885,14 @@ And the inner template was:
           let attributeResult: string | undefined = undefined;
           // We don't emit anything on the server when value is `noChange`
           if (committedValue !== noChange) {
+            if (op.slotBinding !== undefined && committedValue !== nothing) {
+              updateSlotBinding(
+                op.slotBinding,
+                committedValue,
+                renderInfo,
+                op.useCustomElementInstance === true
+              );
+            }
             const instance = op.useCustomElementInstance
               ? renderInfo.customElementInstanceStack.at(-1)
               : undefined;
@@ -1233,8 +1251,20 @@ function addElementToEventPath(
   element: HTMLElement & EventTargetShimMeta,
   renderInfo: RenderInfo
 ): void {
-  const eventTarget = renderInfo.eventTargetStack.at(-1);
-  const slotName = renderInfo.slotStack.at(-1);
+  connectElementToEventPath(
+    element,
+    renderInfo.eventTargetStack.at(-1),
+    renderInfo.slotStack.at(-1),
+    renderInfo
+  );
+}
+
+function connectElementToEventPath(
+  element: HTMLElement & EventTargetShimMeta,
+  eventTarget: EventTarget | undefined,
+  slotName: string | undefined,
+  renderInfo: RenderInfo
+): void {
   element.__host = renderInfo.customElementHostStack.at(-1)?.element;
   const assignedSlot = (
     eventTarget as EventTargetShimMeta | undefined
@@ -1246,4 +1276,53 @@ function addElementToEventPath(
   } else {
     element.__eventTargetParent = eventTarget;
   }
+}
+
+function updateSlotBinding(
+  binding: 'slot' | 'slot-name',
+  value: unknown,
+  renderInfo: RenderInfo,
+  useCustomElementInstance: boolean
+): void {
+  const slotName = value == null || value === '' ? undefined : String(value);
+
+  if (binding === 'slot') {
+    const slotStackIndex = renderInfo.slotStack.length - 1;
+    if (slotStackIndex >= 0) {
+      renderInfo.slotStack[slotStackIndex] = slotName;
+    }
+    if (useCustomElementInstance) {
+      const instance = renderInfo.customElementInstanceStack.at(-1);
+      if (
+        instance?.element !== undefined &&
+        renderInfo.eventTargetStack.length >= 2
+      ) {
+        connectElementToEventPath(
+          instance.element,
+          renderInfo.eventTargetStack.at(-2),
+          slotName,
+          renderInfo
+        );
+      }
+    }
+    return;
+  }
+
+  const slotElement = renderInfo.eventTargetStack.at(-1);
+  const host = renderInfo.customElementHostStack.at(-1);
+  if (!(slotElement instanceof HTMLSlotElement) || !host?.element) {
+    return;
+  }
+  const slots = ((host.element as HTMLElement & EventTargetShimMeta).__slots ??=
+    new Map());
+  for (const [name, element] of slots) {
+    if (element === slotElement) {
+      slots.delete(name);
+      break;
+    }
+  }
+  if (!slots.has(slotName)) {
+    slots.set(slotName, slotElement);
+  }
+  slotElement.name = slotName ?? '';
 }

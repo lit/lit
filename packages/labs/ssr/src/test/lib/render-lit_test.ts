@@ -982,6 +982,44 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     }
   });
 
+  test('event target works with a bound slot name', async () => {
+    const {render, eventDynamicSlotName, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      await render(eventDynamicSlotName);
+      assert.ok(
+        eventPath.some((entry) => entry.startsWith('slot[name=a]')),
+        'event path includes the bound named slot'
+      );
+      assert.ok(
+        eventPath.some((entry) =>
+          entry.startsWith('#shadow-root{test-events-dynamic-slot-name}')
+        ),
+        'event path includes the slot host shadow root'
+      );
+    } finally {
+      reset();
+    }
+  });
+
+  test('event target works with a bound slot attribute', async () => {
+    const {render, eventDynamicSlotAttribute, setupEvents} = await setup();
+    const {eventPath, reset} = setupEvents();
+    try {
+      await render(eventDynamicSlotAttribute);
+      assert.ok(
+        eventPath.some((entry) => entry.startsWith('slot[name=a]')),
+        'event path includes the named slot selected by the bound attribute'
+      );
+      assert.not.ok(
+        eventPath.some((entry) => entry.startsWith('slot{')),
+        'event path does not use the unnamed slot'
+      );
+    } finally {
+      reset();
+    }
+  });
+
   test('enableUpdating is prevented from being called', async () => {
     const {
       render,

@@ -411,6 +411,28 @@ export class TestEventsChildInert extends TestEventsChild {
   }
 }
 
+@customElement('test-events-dynamic-slot-name')
+export class TestEventsDynamicSlotName extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<slot name=${'a'}></slot><slot></slot>`;
+  }
+}
+
+// prettier-ignore
+export const eventDynamicSlotName = html`<test-events-dynamic-slot-name><test-events-child slot="a"></test-events-child></test-events-dynamic-slot-name>`;
+
+@customElement('test-events-dynamic-slot-attribute')
+export class TestEventsDynamicSlotAttribute extends EventTargetTestBase {
+  override render() {
+    // prettier-ignore
+    return html`<slot name="a"></slot><slot></slot>`;
+  }
+}
+
+// prettier-ignore
+export const eventDynamicSlotAttribute = html`<test-events-dynamic-slot-attribute><test-events-child slot=${'a'}></test-events-child></test-events-dynamic-slot-attribute>`;
+
 @customElement('test-events-shadow-nested')
 export class TestEventsShadowNested extends EventTargetTestBase {
   override render() {
