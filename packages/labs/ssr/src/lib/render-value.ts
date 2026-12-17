@@ -60,7 +60,10 @@ import {
 } from '@parse5/tools';
 
 import {isRenderLightDirective} from '@lit-labs/ssr-client/directives/render-light.js';
-import {reflectedAttributeName} from './reflected-attributes.js';
+import {
+  booleanAttributes,
+  reflectedAttributeName,
+} from './reflected-attributes.js';
 
 import type {ThunkedRenderResult} from './render-result.js';
 import {isHydratable} from './server-template.js';
@@ -1108,9 +1111,17 @@ function renderPropertyPart(
   if (instance !== undefined) {
     instance.setProperty(op.name, value);
   }
-  return reflectedName !== undefined
-    ? `${reflectedName}="${escapeHtml(typeof value === 'string' ? value : String(value))}"`
-    : undefined;
+  if (reflectedName === undefined) {
+    return undefined;
+  }
+  // Boolean attributes represent the `true` value by their presence alone,
+  // so a boolean value is reflected as an empty attribute when `true` and
+  // omitted entirely when `false`, rather than as the string `"true"` or
+  // `"false"` (which would both be interpreted as `true` by the parser)
+  if (typeof value === 'boolean' && booleanAttributes.has(reflectedName)) {
+    return value ? `${reflectedName}=""` : undefined;
+  }
+  return `${reflectedName}="${escapeHtml(typeof value === 'string' ? value : String(value))}"`;
 }
 
 function renderBooleanAttributePart(
