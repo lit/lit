@@ -196,6 +196,33 @@ export class Virtualizer {
   protected _last = -1;
 
   /**
+   * The child that contains the focused element, and its item index. While it
+   * holds focus it stays in the DOM even after it scrolls out of the range,
+   * so focus isn't lost to `document.body`.
+   */
+  private _focusedChild: HTMLElement | null = null;
+  private _focusedIndex = -1;
+
+  /**
+   * Called when the retained item (see `_retainedIndex`) is released, so the
+   * renderer can drop it.
+   */
+  _retainedItemChanged: (() => void) | null = null;
+
+  /**
+   * Index of the focused item if it is outside the current range and must be
+   * rendered in addition to it, otherwise -1.
+   */
+  get _retainedIndex(): number {
+    const index = this._focusedIndex;
+    return this._focusedChild !== null &&
+      index !== -1 &&
+      (index < this._first || index > this._last)
+      ? index
+      : -1;
+  }
+
+  /**
    * Index of the first item intersecting the viewport.
    */
   private _firstVisible = -1;
@@ -256,6 +283,11 @@ export class Virtualizer {
     if (Array.isArray(items) && items !== this._items) {
       this._itemsChanged = true;
       this._items = items;
+      // A retained item's index may no longer be valid for the new items.
+      if (this._retainedIndex !== -1) {
+        this._focusedChild = null;
+        this._focusedIndex = -1;
+      }
       this._schedule(this._updateLayout);
     }
   }
@@ -311,6 +343,8 @@ export class Virtualizer {
   _observeAndListen() {
     this._mutationObserver!.observe(this._hostElement!, {childList: true});
     this._hostElementRO!.observe(this._hostElement!);
+    this._hostElement!.addEventListener('focusin', this);
+    this._hostElement!.addEventListener('focusout', this);
     this._scrollEventListeners.push(window);
     window.addEventListener('scroll', this, this._scrollEventListenerOptions);
     this._clippingAncestors.forEach((ancestor) => {
@@ -338,6 +372,8 @@ export class Virtualizer {
       )
     );
     this._scrollEventListeners = [];
+    this._hostElement?.removeEventListener('focusin', this);
+    this._hostElement?.removeEventListener('focusout', this);
     this._clippingAncestors = [];
     this._scrollerController?.detach(this);
     this._scrollerController = null;
@@ -553,7 +589,15 @@ export class Virtualizer {
   _finishDOMUpdate() {
     if (this._connected) {
       // _childrenRO should be non-null if we're connected
-      this._children.forEach((child) => this._childrenRO!.observe(child));
+      const children = this._children;
+      children.forEach((child) => this._childrenRO!.observe(child));
+      // Keep the focused item's index current while it is in the range.
+      if (this._focusedChild !== null) {
+        const index = children.indexOf(this._focusedChild);
+        if (index !== -1) {
+          this._focusedIndex = this._first + index;
+        }
+      }
       this._checkScrollIntoViewTarget(this._childrenPos);
       this._positionChildren(this._childrenPos);
       this._sizeHostElement(this._scrollSize);
@@ -608,8 +652,72 @@ export class Virtualizer {
           this._handleScrollEvent();
         }
         break;
+      case 'focusin':
+        this._handleFocusIn(event as unknown as FocusEvent);
+        break;
+      case 'focusout':
+        this._handleFocusOut(event as unknown as FocusEvent);
+        break;
       default:
         console.warn('event not handled', event);
+    }
+  }
+
+  /**
+   * Returns the direct child of the host element that contains `node`.
+   */
+  private _childContaining(node: Node | null): HTMLElement | null {
+    while (node && node.parentNode !== this._hostElement) {
+      node = node.parentNode;
+    }
+    return node as HTMLElement | null;
+  }
+
+  private _handleFocusIn(event: FocusEvent) {
+    const child = this._childContaining(event.target as Node);
+    if (child === null || child === this._focusedChild) {
+      return;
+    }
+    const index = this._children.indexOf(child);
+    if (index !== -1) {
+      this._focusedChild = child;
+      this._focusedIndex = this._first + index;
+    }
+  }
+
+  private _handleFocusOut(event: FocusEvent) {
+    const child = this._focusedChild;
+    if (child === null) {
+      return;
+    }
+    // Focus is moving within the same item.
+    const next = event.relatedTarget as Node | null;
+    if (next !== null && child.contains(next)) {
+      return;
+    }
+    // The window lost focus but the item is still the active element, so it
+    // should stay rendered for when focus returns.
+    const root = this._hostElement!.getRootNode() as Document | ShadowRoot;
+    if (
+      next === null &&
+      root.activeElement &&
+      child.contains(root.activeElement)
+    ) {
+      return;
+    }
+    const wasRetained = this._retainedIndex !== -1;
+    this._focusedChild = null;
+    this._focusedIndex = -1;
+    if (wasRetained) {
+      // Focus events can fire while the renderer is updating the DOM, so
+      // re-render outside of the current update.
+      this._schedule(this._releaseRetainedItem);
+    }
+  }
+
+  private _releaseRetainedItem() {
+    if (this._retainedIndex === -1) {
+      this._retainedItemChanged?.();
     }
   }
 
@@ -627,9 +735,12 @@ export class Virtualizer {
 
   get _children(): Array<HTMLElement> {
     const arr: Array<HTMLElement> = [];
+    // A retained (focused, out-of-range) child is not part of the range, so it
+    // is skipped here and is neither measured nor repositioned.
+    const retained = this._retainedIndex !== -1 ? this._focusedChild : null;
     let next = this._hostElement!.firstElementChild as HTMLElement;
     while (next) {
-      if (!next.hasAttribute(SIZER_ATTRIBUTE)) {
+      if (!next.hasAttribute(SIZER_ATTRIBUTE) && next !== retained) {
         arr.push(next);
       }
       next = next.nextElementSibling as HTMLElement;
