@@ -278,15 +278,21 @@ export const createComponent = <
           return;
         }
         const newElemProps = new Map();
+        const prevProps = prevElemPropsRef.current;
         for (const key in elementProps) {
-          setProperty(
-            elementRef.current,
-            key,
-            props[key as keyof typeof props],
-            prevElemPropsRef.current.get(key),
-            events
-          );
-          prevElemPropsRef.current.delete(key);
+          if (
+            !prevProps.has(key) ||
+            prevProps.get(key) !== props[key as keyof typeof props]
+          ) {
+            setProperty(
+              elementRef.current,
+              key,
+              props[key as keyof typeof props],
+              prevProps.get(key),
+              events
+            );
+          }
+          prevProps.delete(key);
           newElemProps.set(key, props[key as keyof typeof props]);
         }
         // "Unset" any props from previous render that no longer exist.

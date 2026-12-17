@@ -274,6 +274,24 @@ suite('createComponent', () => {
     assert.isOk(el.hasUpdated);
   });
 
+  test('does not reset a property the element changed itself', async () => {
+    render(<BasicElementComponent bool={false} />);
+    const el = container.querySelector(tagName)!;
+    await el.updateComplete;
+
+    el.bool = true;
+    await el.updateComplete;
+
+    render(<BasicElementComponent bool={false} />);
+    assert.isTrue(el.bool);
+
+    render(<BasicElementComponent bool={true} />);
+    assert.isTrue(el.bool);
+
+    render(<BasicElementComponent bool={false} />);
+    assert.isFalse(el.bool);
+  });
+
   test('can get ref to element', async () => {
     const elementRef1 = React.createRef<BasicElement>();
     render(<BasicElementComponent ref={elementRef1} />);
