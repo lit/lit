@@ -466,6 +466,32 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     );
   });
 
+  test('element with a dynamically set attribute name', async () => {
+    const {render, elementWithDynamicAttributeName} = await setup();
+    const result = await render(elementWithDynamicAttributeName('data-ok'));
+    assert.is(
+      result,
+      `<!--lit-part Hp0i0XlSClU=--><!--lit-node 0--><test-dynamic-attribute-name  data-ok="v"><template shadowroot="open" shadowrootmode="open"><!--lit-part UNbWrd8S5FY=--><main></main><!--/lit-part--></template></test-dynamic-attribute-name><!--/lit-part-->`
+    );
+  });
+
+  test('element with an unserializable attribute name throws', async () => {
+    const {render, elementWithDynamicAttributeName} = await setup();
+    assert.throws(
+      () => render(elementWithDynamicAttributeName('x onmouseover=alert(1) y')),
+      /Invalid attribute name "x onmouseover=alert\(1\) y"\./
+    );
+  });
+
+  test('FallbackRenderer rejects an unserializable attribute name', () => {
+    const renderer = new FallbackRenderer('test-fallback');
+    renderer.setAttribute('x onmouseover=alert(1) y', '1');
+    assert.throws(
+      () => renderer.renderAttributes(),
+      /Invalid attribute name "x onmouseover=alert\(1\) y"\./
+    );
+  });
+
   /* Slots and Distribution */
 
   /* Declarative Shadow Root */

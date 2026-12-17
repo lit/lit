@@ -161,6 +161,26 @@ export class TestWillUpdate extends LitElement {
 // prettier-ignore
 export const elementWithWillUpdate = html`<test-will-update .first=${'Foo'} .last=${'Bar'}></test-will-update>`;
 
+@customElement('test-dynamic-attribute-name')
+export class TestDynamicAttributeName extends LitElement {
+  @property()
+  attributeName?: string;
+
+  override willUpdate() {
+    if (this.attributeName !== undefined) {
+      this.setAttribute(this.attributeName, 'v');
+    }
+  }
+
+  override render() {
+    // prettier-ignore
+    return html`<main></main>`;
+  }
+}
+
+// prettier-ignore
+export const elementWithDynamicAttributeName = (name: string) => html`<test-dynamic-attribute-name .attributeName=${name}></test-dynamic-attribute-name>`;
+
 /* Slots and Distribution */
 // prettier-ignore
 export const noSlot = html`<test-simple><p>Hi</p></test-simple>`;

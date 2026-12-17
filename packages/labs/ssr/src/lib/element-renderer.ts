@@ -22,6 +22,32 @@ export type ElementRendererConstructor = (new (
 
 type AttributesMap = Map<string, string>;
 
+/**
+ * Matches a name that cannot be written out as an HTML attribute name: the
+ * empty string, or one containing a control character, a space, or any of `"`,
+ * `'`, `>`, `/` or `=`.
+ *
+ * https://html.spec.whatwg.org/multipage/syntax.html#attributes-2
+ */
+const invalidAttributeName = /^$|[\0-\x20\x7f-\x9f"'>/=]/;
+
+/**
+ * Throws if `name` cannot be serialized as an attribute name. `setAttribute()`
+ * throws an `InvalidCharacterError` for these names in the browser, so an
+ * element can only end up holding one on the server, where writing it out
+ * would let the name break out of the tag it is being written into.
+ */
+const assertValidAttributeName = (name: string) => {
+  if (invalidAttributeName.test(name)) {
+    throw new Error(
+      `Invalid attribute name ${JSON.stringify(name)}. An attribute name ` +
+        `can't be empty or contain a control character, a space, or any of ` +
+        `", ', >, / or =. setAttribute() rejects these names in the browser, ` +
+        `and writing one into the markup would break out of the tag.`
+    );
+  }
+};
+
 export const getElementRenderer = (
   {elementRenderers}: RenderInfo,
   tagName: string,
@@ -205,6 +231,7 @@ export abstract class ElementRenderer {
         i < attributes.length && ({name, value} = attributes[i]);
         i++
       ) {
+        assertValidAttributeName(name);
         if (value === '' || value === undefined || value === null) {
           result.push(` ${name}`);
         } else {
@@ -231,6 +258,7 @@ export class FallbackRenderer extends ElementRenderer {
   override renderAttributes(): ThunkedRenderResult {
     const result: ThunkedRenderResult = [];
     for (const [name, value] of Object.entries(this._attributes)) {
+      assertValidAttributeName(name);
       if (value === '' || value === undefined || value === null) {
         result.push(` ${name}`);
       } else {
