@@ -147,10 +147,21 @@ export const defaultStrategy: Strategy<
       return prefix + id.replace('@', '__') + '__';
     });
 
-    let result = await minify(html, {
+    const minifyOptions: HTMLMinifierOptions = {
       ...options,
       minifyCSS: minifyCSSOptions,
-    });
+    };
+    if (options.removeComments) {
+      // Preserve HTML comments containing template expression placeholders so
+      // splitHTMLByPlaceholder() keeps matching part counts. Matches both the
+      // default placeholder and the CSS-property identifier form created above.
+      minifyOptions.ignoreCustomComments = [
+        ...(options.ignoreCustomComments ?? [/^!/, /^\s*#/]),
+        /@TEMPLATE_EXPRESSION_*\(\);|__TEMPLATE_EXPRESSION_*__/,
+      ];
+    }
+
+    let result = await minify(html, minifyOptions);
 
     // Restore placeholders after minification
     result = result.replace(/__TEMPLATE_EXPRESSION_*__/g, (match) => {

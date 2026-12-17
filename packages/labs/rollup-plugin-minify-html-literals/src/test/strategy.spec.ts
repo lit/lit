@@ -115,6 +115,19 @@ suite('strategy', () => {
           await minify(html, defaultMinifyOptions)
         );
       });
+
+      test('should preserve comments containing placeholders while removing plain comments', async () => {
+        const placeholder = defaultStrategy.getPlaceholder(parts);
+        const html = `<!-- plain --><!-- ${placeholder} --><!-- key: ${placeholder} --><p>hi</p>`;
+        const minHtml = await defaultStrategy.minifyHTML(
+          html,
+          defaultMinifyOptions
+        );
+        assert.equal(
+          minHtml,
+          `<!-- ${placeholder} --><!-- key: ${placeholder} --><p>hi</p>`
+        );
+      });
     });
 
     suite('splitHTMLByPlaceholder()', () => {
