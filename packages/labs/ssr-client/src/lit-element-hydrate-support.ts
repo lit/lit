@@ -27,6 +27,8 @@ interface PatchableLitElement extends HTMLElement {
   render(): unknown;
   renderOptions: RenderOptions;
   _$needsHydration: boolean;
+  _$internals?: ElementInternals;
+  _$internalsAttached?: boolean;
 }
 
 globalThis.litElementHydrateSupport = ({
@@ -74,13 +76,42 @@ globalThis.litElementHydrateSupport = ({
     }
   };
 
-  // If we've been server-side rendered, just return `this.shadowRoot`, don't
+  const attachInternals = LitElement.prototype
+    .attachInternals as () => ElementInternals;
+  LitElement.prototype.attachInternals = function (this: PatchableLitElement) {
+    const internals = this._$internalsAttached
+      ? attachInternals.call(this)
+      : (this._$internals ??= attachInternals.call(this));
+    this._$internalsAttached = true;
+    return internals;
+  };
+
+  // If we've been server-side rendered, just return the shadow root, don't
   // call the base implementation, which would also adopt styles (for now)
   const createRenderRoot = LitElement.prototype.createRenderRoot;
   LitElement.prototype.createRenderRoot = function (this: PatchableLitElement) {
-    if (this.shadowRoot) {
+    // A closed shadow root is only accessible via `ElementInternals`. Only
+    // attach internals when needed, since this allocates an object and throws
+    // if the element disables internals.
+    let root: ShadowRoot | null = this.shadowRoot;
+    if (
+      root === null &&
+      (this.constructor as {shadowRootOptions?: ShadowRootInit})
+        .shadowRootOptions?.mode === 'closed'
+    ) {
+      try {
+        this._$internals ??= attachInternals.call(this);
+        root = this._$internals.shadowRoot;
+      } catch {
+        // Internals are disabled, so there's no shadow root to hydrate.
+      }
+    }
+    if (root) {
       this._$needsHydration = true;
-      return this.shadowRoot;
+      // Ensure DOM created after hydration uses the shadow root's registry.
+      this.renderOptions.creationScope ??=
+        root as RenderOptions['creationScope'];
+      return root;
     } else {
       return createRenderRoot.call(this);
     }
