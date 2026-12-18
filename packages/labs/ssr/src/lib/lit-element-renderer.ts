@@ -39,6 +39,16 @@ const cssTextFromStyle = (style: CSSResultOrNative): string => {
   return cssText;
 };
 
+/**
+ * A `<style>` element's contents are raw text: the HTML parser ends the
+ * element at the first `</style`, and character references are not decoded
+ * there, so HTML escaping cannot be used. CSS strings, comments and `url()`
+ * tokens may legally contain that sequence, so escape the `/` with a CSS
+ * escape, which parses to the same CSS.
+ */
+const escapeStyleText = (cssText: string): string =>
+  cssText.replace(/<\/(style)/gi, '<\\/$1');
+
 // We want consumers to be able to implement their own createRenderRoot
 // and to detect whether it breaks during SSR. Due to this, we
 // patch the createRenderRoot method on LitElement.
@@ -224,7 +234,7 @@ export class LitElementRenderer extends ElementRenderer {
         renderInfo.nonce ?? (globalThis as {litNonce?: string}).litNonce;
       result.push(nonce ? `<style nonce="${escapeHtml(nonce)}">` : '<style>');
       for (const style of styles) {
-        result.push(cssTextFromStyle(style));
+        result.push(escapeStyleText(cssTextFromStyle(style)));
       }
       result.push('</style>');
     }
