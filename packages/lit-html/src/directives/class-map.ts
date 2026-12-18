@@ -34,16 +34,6 @@ const expandClassInfo = (classInfo: ClassInfo): ClassInfo => {
 
 class ClassMapDirective extends DOMTokenMapDirective {
   constructor(partInfo: PartInfo) {
-    if (
-      partInfo.type !== 2 /* ATTRIBUTE */ ||
-      partInfo.name !== 'class' ||
-      (partInfo.strings?.length as number) > 2
-    ) {
-      throw new Error(
-        '`classMap()` can only be used in the `class` attribute ' +
-          'and must be the only part in the attribute.'
-      );
-    }
     super(partInfo, {attributeName: 'class', propertyName: 'classList'});
   }
 
