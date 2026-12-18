@@ -700,6 +700,12 @@ export type RenderInfo = {
    * Flag to defer hydration of top level custom element. Defaults to false.
    */
   deferHydration: boolean;
+
+  /**
+   * Optional CSP nonce to emit as a `nonce` attribute on rendered `<style>`
+   * tags. Takes precedence over `globalThis.litNonce`.
+   */
+  nonce?: string;
 };
 
 declare global {
