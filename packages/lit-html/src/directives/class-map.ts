@@ -5,14 +5,11 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {AttributePart, noChange} from '../lit-html.js';
-import {
-  directive,
-  Directive,
-  DirectiveParameters,
-  PartInfo,
-  PartType,
-} from '../directive.js';
+import {directive} from '../directive.js';
+import type {DirectiveParameters, PartInfo} from '../directive.js';
+import type {AttributePart} from '../lit-html.js';
+import {DOMTokenMapDirective} from './private-dom-token-map.js';
+import type {DOMTokenMap} from './private-dom-token-map.js';
 
 /**
  * A key-value set of class names to truthy values. Keys may contain
@@ -20,40 +17,25 @@ import {
  * multiple keys, the last value wins, including a later falsy value
  * overriding an earlier truthy one.
  */
-export interface ClassInfo {
-  [name: string]: string | boolean | number;
-}
+export interface ClassInfo extends DOMTokenMap {}
 
-/**
- * Expands whitespace-separated class names in the keys of `classInfo` into
- * individual class names. If a class name appears in multiple keys, the
- * last value wins.
- */
-const expandClassInfo = (classInfo: ClassInfo): Map<string, boolean> => {
-  const classes = new Map<string, boolean>();
+const expandClassInfo = (classInfo: ClassInfo): ClassInfo => {
+  const classes: ClassInfo = Object.create(null);
   for (const name in classInfo) {
     const value = !!classInfo[name];
     for (const className of name.split(/\s+/)) {
       if (className !== '') {
-        classes.set(className, value);
+        classes[className] = value;
       }
     }
   }
   return classes;
 };
 
-class ClassMapDirective extends Directive {
-  /**
-   * Stores the ClassInfo object applied to a given AttributePart.
-   * Used to unset existing values when a new ClassInfo object is applied.
-   */
-  private _previousClasses?: Set<string>;
-  private _staticClasses?: Set<string>;
-
+class ClassMapDirective extends DOMTokenMapDirective {
   constructor(partInfo: PartInfo) {
-    super(partInfo);
     if (
-      partInfo.type !== PartType.ATTRIBUTE ||
+      partInfo.type !== 2 /* ATTRIBUTE */ ||
       partInfo.name !== 'class' ||
       (partInfo.strings?.length as number) > 2
     ) {
@@ -62,65 +44,18 @@ class ClassMapDirective extends Directive {
           'and must be the only part in the attribute.'
       );
     }
+    super(partInfo, {attributeName: 'class', propertyName: 'classList'});
   }
 
-  render(classInfo: ClassInfo) {
-    const enabledClasses = [...expandClassInfo(classInfo)]
-      .filter(([, value]) => value)
-      .map(([name]) => name);
-    // Add spaces to ensure separation from static classes
-    return ' ' + enabledClasses.join(' ') + ' ';
+  override render(classInfo: ClassInfo) {
+    return super.render(expandClassInfo(classInfo));
   }
 
-  override update(part: AttributePart, [classInfo]: DirectiveParameters<this>) {
-    // Remember dynamic classes on the first render
-    if (this._previousClasses === undefined) {
-      this._previousClasses = new Set();
-      if (part.strings !== undefined) {
-        this._staticClasses = new Set(
-          part.strings
-            .join(' ')
-            .split(/\s/)
-            .filter((s) => s !== '')
-        );
-      }
-      for (const [name, value] of expandClassInfo(classInfo)) {
-        if (value && !this._staticClasses?.has(name)) {
-          this._previousClasses.add(name);
-        }
-      }
-      return this.render(classInfo);
-    }
-
-    const classList = part.element.classList;
-    const classes = expandClassInfo(classInfo);
-
-    // Remove old classes that no longer apply
-    for (const name of this._previousClasses) {
-      if (!classes.has(name)) {
-        classList.remove(name);
-        this._previousClasses.delete(name);
-      }
-    }
-
-    // Add or remove classes based on their classMap value
-    for (const [name, value] of classes) {
-      // We explicitly want a loose truthy check of `value` because it seems
-      // more convenient that '' and 0 are skipped.
-      if (
-        value !== this._previousClasses.has(name) &&
-        !this._staticClasses?.has(name)
-      ) {
-        if (value) {
-          classList.add(name);
-          this._previousClasses.add(name);
-        } else {
-          classList.remove(name);
-          this._previousClasses!.delete(name);
-        }
-      }
-    }
-    return noChange;
+  override update(
+    part: AttributePart,
+    [classInfo]: DirectiveParameters<this>
+  ) {
+    return super.update(part, [expandClassInfo(classInfo)]);
   }
 }
 
