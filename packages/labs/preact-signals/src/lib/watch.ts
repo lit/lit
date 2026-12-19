@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {directive} from 'lit/directive.js';
+import {directive, Part} from 'lit/directive.js';
 import {AsyncDirective} from 'lit/async-directive.js';
 import {type Signal} from '@preact/signals-core';
 
@@ -14,6 +14,14 @@ class WatchDirective extends AsyncDirective {
   private __dispose?: () => void;
 
   override render(signal: Signal<unknown>) {
+    // We use peek() so that the signal access is not tracked by the effect
+    // created by SignalWatcher.performUpdate(). This means that a signal
+    // update won't trigger a full element update if it's only passed to
+    // watch() and not otherwise accessed by the element.
+    return signal.peek();
+  }
+
+  override update(_part: Part, [signal]: [Signal<unknown>]) {
     if (signal !== this.__signal) {
       this.__dispose?.();
       this.__signal = signal;
@@ -31,11 +39,7 @@ class WatchDirective extends AsyncDirective {
       updateFromLit = false;
     }
 
-    // We use peek() so that the signal access is not tracked by the effect
-    // created by SignalWatcher.performUpdate(). This means that a signal
-    // update won't trigger a full element update if it's only passed to
-    // watch() and not otherwise accessed by the element.
-    return signal.peek();
+    return this.render(signal);
   }
 
   protected override disconnected(): void {
