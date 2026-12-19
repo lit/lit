@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {LitElement} from 'lit';
+import {LitElement, render} from 'lit';
 import {assert} from 'chai';
 
 import {html, signal} from '../index.js';
@@ -23,6 +23,21 @@ suite('html tag', () => {
 
   teardown(() => {
     container?.remove();
+  });
+
+  test('watches a branded signal with a different prototype', () => {
+    const count = signal(0);
+    const other = {
+      brand: Symbol.for('preact-signals'),
+      peek: () => count.peek(),
+      subscribe: count.subscribe.bind(count),
+    };
+
+    render(html`<p>${other}</p>`, container);
+    assert.equal(container.textContent, '0');
+
+    count.value = 1;
+    assert.equal(container.textContent, '1');
   });
 
   test('watches a signal', async () => {
