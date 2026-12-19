@@ -7,6 +7,8 @@
 
 import {LitElement, html} from 'lit';
 import {property} from 'lit/decorators.js';
+import {getDirectiveClass} from 'lit/directive-helpers.js';
+import {PartType} from 'lit/directive.js';
 import {cache} from 'lit/directives/cache.js';
 import {assert} from 'chai';
 
@@ -25,6 +27,17 @@ suite('watch directive', () => {
 
   teardown(() => {
     container?.remove();
+  });
+
+  test('render reads the current value without subscribing during SSR', () => {
+    const count = signal(0);
+    count.subscribe = () => assert.fail('Unexpected subscription');
+    const Watch = getDirectiveClass(watch(count))!;
+    const directive = new Watch({type: PartType.CHILD});
+
+    assert.equal(directive.render(count), 0);
+    count.value = 1;
+    assert.equal(directive.render(count), 1);
   });
 
   test('watches a signal', async () => {
