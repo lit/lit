@@ -229,6 +229,23 @@ suite('ref', () => {
     assert.equal(divRef2.value, div);
   });
 
+  test('swaps refs between elements in the same template', () => {
+    const aRef = createRef();
+    const bRef = createRef();
+    const go = (a: RefOrCallback, b: RefOrCallback) =>
+      render(html`<div ${ref(a)}></div><span ${ref(b)}></span>`, container);
+
+    go(aRef, bRef);
+    const div = container.firstElementChild;
+    const span = container.lastElementChild;
+    assert.equal(aRef.value, div);
+    assert.equal(bRef.value, span);
+
+    go(bRef, aRef);
+    assert.equal(aRef.value, span);
+    assert.equal(bRef.value, div);
+  });
+
   test('two ref callbacks alternating', () => {
     let queriedEl: Element | null;
     const divCalls: Array<string | undefined> = [];

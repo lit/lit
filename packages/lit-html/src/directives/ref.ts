@@ -52,7 +52,7 @@ class RefDirective extends AsyncDirective {
 
   override update(part: ElementPart, [ref]: Parameters<this['render']>) {
     const refChanged = ref !== this._ref;
-    if (refChanged) {
+    if (refChanged && this._lastElementForRef === this._element) {
       // The ref passed to the directive has changed;
       // unset the previous ref's value
       this._updateRefValue(undefined);
