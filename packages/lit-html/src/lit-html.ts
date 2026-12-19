@@ -1689,10 +1689,12 @@ class ChildPart implements Disconnectable {
     // If value is an array, then the previous render was of an
     // iterable and value will contain the ChildParts from the previous
     // render. If value is not an array, clear this part and make a new
-    // array for ChildParts.
+    // array for ChildParts. The part must be cleared before the new array is
+    // assigned, because clearing reads the committed value to disconnect any
+    // AsyncDirectives within the previous value.
     if (!isArray(this._$committedValue)) {
-      this._$committedValue = [];
       this._$clear();
+      this._$committedValue = [];
     }
 
     // Lets us keep track of how many items we stamped so we can clear leftover

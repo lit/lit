@@ -2842,6 +2842,27 @@ suite('lit-html', () => {
       assert.deepEqual(log, ['disconnected-0', 'disconnected-2']);
     });
 
+    test('directives are disconnected when their template is replaced by an iterable', () => {
+      const log: Array<string> = [];
+      const go = (x: boolean) =>
+        render(
+          x
+            ? html`<div foo=${disconnectingDirective(log, 'a')}></div>`
+            : ['x', 'y'],
+          container
+        );
+      go(true);
+      assert.isEmpty(log);
+      const part = go(false);
+      assert.deepEqual(log, ['disconnected-a']);
+      // The directive must also have been removed from the part's
+      // disconnectable children, so later connection changes don't reach it.
+      log.length = 0;
+      part.setConnected(false);
+      part.setConnected(true);
+      assert.isEmpty(log);
+    });
+
     test('directives can be disconnected from repeat', () => {
       const log: Array<string> = [];
       const go = (items: string[] | undefined) =>
