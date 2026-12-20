@@ -86,4 +86,65 @@ describe('Virtualizer re-renders properly after changes to the `items` array', (
     // array).
     expect(outOfBounds).to.be.false;
   });
+
+  // https://github.com/lit/lit/issues/5411
+  //
+  // Setting `items` makes the directive return `noChange`, but the range it
+  // caches stays stale until Virtualizer's next `rangeChanged` event. If the
+  // host renders again before then, with the same (new) array, the directive
+  // must not render from the stale range: indices past the end of the new
+  // array would reach `keyFunction` and `renderItem` as `undefined`.
+  for (const newLength of [50, 5, 0]) {
+    it(`should not call renderItem or keyFunction out of bounds when the host re-renders before the layout catches up (100 -> ${newLength} items)`, async () => {
+      interface NamedItem {
+        name: string;
+      }
+      const _100Items = array(100).map((_, i) => ({name: `Item ${i}`}));
+      const shorter = array(newLength).map((_, i) => ({name: `Thing ${i}`}));
+
+      let outOfBounds = false;
+      const renderItem = (item: NamedItem) => {
+        if (item === undefined) {
+          outOfBounds = true;
+          return nothing;
+        }
+        return html`<p>${item.name}</p>`;
+      };
+      const keyFunction = (item: NamedItem) => {
+        if (item === undefined) {
+          outOfBounds = true;
+          return undefined;
+        }
+        return item.name;
+      };
+
+      const v = (await fixture(html`
+        <lit-virtualizer
+          scroller
+          .items=${_100Items}
+          .renderItem=${renderItem}
+          .keyFunction=${keyFunction}
+        ></lit-virtualizer>
+      `)) as LitVirtualizer<NamedItem>;
+      await v.layoutComplete;
+
+      v.scrollBy(0, 100000);
+      await v.layoutComplete;
+      expect(v.textContent).to.contain('Item 99');
+
+      v.items = shorter;
+      await v.updateComplete;
+      // Re-render with the same new array before Virtualizer has laid it out.
+      v.requestUpdate();
+      await v.updateComplete;
+      expect(outOfBounds).to.be.false;
+
+      await v.layoutComplete;
+      if (newLength > 0) {
+        expect(v.textContent).to.contain(`Thing ${newLength - 1}`);
+      }
+      expect(v.textContent).not.to.contain('Item');
+      expect(outOfBounds).to.be.false;
+    });
+  }
 });
