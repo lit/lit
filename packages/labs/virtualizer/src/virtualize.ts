@@ -58,6 +58,12 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
   _keyFunction: KeyFn<T> = (item: T, idx: number) =>
     defaultKeyFunction(item, idx + this._first);
   _items: Array<T> = [];
+  /**
+   * True from the moment `items` is replaced until the Virtualizer reports a
+   * range for the new array. While it is true, `_first` and `_last` may point
+   * past the end of `_items`, so the directive must not render from them.
+   */
+  _rangeStale = false;
 
   constructor(part: PartInfo) {
     super(part);
@@ -84,14 +90,16 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
 
   update(part: ChildPart, [config]: [VirtualizeDirectiveConfig<T>]) {
     this._setFunctions(config);
-    const itemsChanged = this._items !== config.items;
+    if (this._items !== config.items) {
+      this._rangeStale = true;
+    }
     this._items = config.items || [];
     if (this._virtualizer) {
       this._updateVirtualizerConfig(part, config);
     } else {
       this._initialize(part, config);
     }
-    return itemsChanged ? noChange : this.render();
+    return this._rangeStale ? noChange : this.render();
   }
 
   private async _updateVirtualizerConfig(
@@ -137,6 +145,7 @@ class VirtualizeDirective<T = unknown> extends AsyncDirective {
       hostElement.addEventListener('rangeChanged', (e: RangeChangedEvent) => {
         this._first = e.first;
         this._last = e.last;
+        this._rangeStale = false;
         this.setValue(this.render());
       });
       this._makeVirtualizer(hostElement, config);
