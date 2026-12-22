@@ -279,10 +279,16 @@ export const createComponent = <
         }
         const newElemProps = new Map();
         const prevProps = prevElemPropsRef.current;
+        const hasChangedProps = Object.keys(elementProps).some(
+          (key) =>
+            !prevProps.has(key) ||
+            !Object.is(prevProps.get(key), props[key as keyof typeof props])
+        );
         for (const key in elementProps) {
           if (
+            hasChangedProps ||
             !prevProps.has(key) ||
-            prevProps.get(key) !== props[key as keyof typeof props]
+            !Object.is(prevProps.get(key), props[key as keyof typeof props])
           ) {
             setProperty(
               elementRef.current,

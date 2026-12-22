@@ -292,6 +292,29 @@ suite('createComponent', () => {
     assert.isFalse(el.bool);
   });
 
+  test('compares numeric properties with Object.is', async () => {
+    render(<BasicElementComponent num={0} />);
+    const el = container.querySelector(tagName)!;
+
+    render(<BasicElementComponent num={-0} />);
+    assert.isTrue(Object.is(el.num, -0));
+
+    render(<BasicElementComponent num={Number.NaN} />);
+    el.num = 42;
+    render(<BasicElementComponent num={Number.NaN} />);
+    assert.equal(el.num, 42);
+  });
+
+  test('resets a controlled property when another prop changes', async () => {
+    render(<BasicElementComponent str="abc" bool={false} />);
+    const el = container.querySelector(tagName)!;
+    await el.updateComplete;
+
+    el.str = 'abc7';
+    render(<BasicElementComponent str="abc" bool={true} />);
+    assert.equal(el.str, 'abc');
+  });
+
   test('can get ref to element', async () => {
     const elementRef1 = React.createRef<BasicElement>();
     render(<BasicElementComponent ref={elementRef1} />);
