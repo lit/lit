@@ -1220,13 +1220,16 @@ export abstract class ReactiveElement
       // that we'd like to discover).
       // mark state reflecting
       this.__reflectingProperty = name;
-      if (attrValue == null) {
-        this.removeAttribute(attr);
-      } else {
-        this.setAttribute(attr, attrValue as string);
+      try {
+        if (attrValue == null) {
+          this.removeAttribute(attr);
+        } else {
+          this.setAttribute(attr, attrValue as string);
+        }
+      } finally {
+        // mark state not reflecting
+        this.__reflectingProperty = null;
       }
-      // mark state not reflecting
-      this.__reflectingProperty = null;
     }
   }
 
@@ -1248,14 +1251,17 @@ export abstract class ReactiveElement
             : defaultConverter;
       // mark state reflecting
       this.__reflectingProperty = propName;
-      const convertedValue = converter.fromAttribute!(value, options.type);
-      this[propName as keyof this] =
-        convertedValue ??
-        this.__defaultValues?.get(propName) ??
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (convertedValue as any);
-      // mark state not reflecting
-      this.__reflectingProperty = null;
+      try {
+        const convertedValue = converter.fromAttribute!(value, options.type);
+        this[propName as keyof this] =
+          convertedValue ??
+          this.__defaultValues?.get(propName) ??
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (convertedValue as any);
+      } finally {
+        // mark state not reflecting
+        this.__reflectingProperty = null;
+      }
     }
   }
 
