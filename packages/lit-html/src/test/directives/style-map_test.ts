@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {AttributePart, html, render} from 'lit-html';
+import {AttributePart, html, noChange, nothing, render} from 'lit-html';
 import {directive} from 'lit-html/directive.js';
 import {StyleInfo, styleMap} from 'lit-html/directives/style-map.js';
 import {assert} from 'chai';
@@ -194,6 +194,45 @@ suite('styleMap', () => {
     renderStyleMap(styleInfo);
     assert.equal(el.style.marginTop, '');
     assert.equal(el.style.color, 'green');
+  });
+
+  test('can be replaced by the string it first rendered', () => {
+    const go = (value: unknown) =>
+      render(html`<div style=${value}></div>`, container);
+    go(styleMap({color: 'red'}));
+    const el = container.firstElementChild as HTMLElement;
+    go(styleMap({color: 'blue !important', marginTop: '2px'}));
+    assert.equal(el.style.color, 'blue');
+    go('color:red;');
+    assert.equal(el.getAttribute('style'), 'color:red;');
+    // The directive can be used again after the string
+    go(styleMap({color: 'green'}));
+    assert.equal(el.getAttribute('style'), 'color:green;');
+  });
+
+  test('can be replaced by the string it first rendered with statics', () => {
+    const go = (value: unknown) =>
+      render(html`<div style="color: red; ${value}"></div>`, container);
+    go(styleMap({}));
+    const el = container.firstElementChild as HTMLElement;
+    go(styleMap({color: 'blue'}));
+    assert.equal(el.style.color, 'blue');
+    go(noChange);
+    assert.equal(el.style.color, 'blue');
+    go('');
+    assert.equal(el.getAttribute('style'), 'color: red; ');
+  });
+
+  test('noChange keeps the updated styles', () => {
+    const go = (value: unknown) =>
+      render(html`<div style=${value}></div>`, container);
+    go(styleMap({color: 'red'}));
+    const el = container.firstElementChild as HTMLElement;
+    go(styleMap({color: 'blue'}));
+    go(noChange);
+    assert.equal(el.style.color, 'blue');
+    go(nothing);
+    assert.isFalse(el.hasAttribute('style'));
   });
 
   test('throws when used on non-style attribute', () => {

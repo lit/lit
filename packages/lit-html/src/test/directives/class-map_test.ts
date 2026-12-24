@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {html, svg, render} from 'lit-html';
+import {html, noChange, svg, render} from 'lit-html';
 import {ClassInfo, classMap} from 'lit-html/directives/class-map.js';
 import {assert} from 'chai';
 
@@ -130,6 +130,32 @@ suite('classMap directive', () => {
     assert.isTrue(el.classList.contains('aa'));
     assert.isTrue(el.classList.contains('bb'));
     assert.isTrue(el.classList.contains('cc'));
+  });
+
+  test('can be replaced by the string it first rendered', () => {
+    const go = (value: unknown) =>
+      render(html`<div class=${value}></div>`, container);
+    go(classMap({foo: true}));
+    const el = container.firstElementChild!;
+    go(classMap({bar: true}));
+    assert.equal(el.getAttribute('class')!.trim(), 'bar');
+    go(' foo ');
+    assert.equal(el.getAttribute('class'), ' foo ');
+    // The directive can be used again after the string
+    go(classMap({baz: true}));
+    assert.equal(el.getAttribute('class'), ' baz ');
+  });
+
+  test('can be replaced by the string it first rendered with statics', () => {
+    const go = (value: unknown) =>
+      render(html`<div class="aa ${value} bb"></div>`, container);
+    go(classMap({foo: true}));
+    const el = container.firstElementChild!;
+    go(classMap({bar: true}));
+    go(noChange);
+    assert.isTrue(el.classList.contains('bar'));
+    go(' foo ');
+    assert.equal(el.getAttribute('class'), 'aa  foo  bb');
   });
 
   test('throws when used on non-class attribute', () => {

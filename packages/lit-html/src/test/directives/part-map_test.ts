@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {html, svg, render} from 'lit-html';
+import {html, noChange, svg, render} from 'lit-html';
 import {PartInfoMap, partMap} from 'lit-html/directives/part-map.js';
 import {assert} from 'chai';
 
@@ -128,6 +128,32 @@ suite('partMap directive', () => {
     assert.isTrue(el.part.contains('aa'));
     assert.isTrue(el.part.contains('bb'));
     assert.isTrue(el.part.contains('cc'));
+  });
+
+  test('can be replaced by the string it first rendered', () => {
+    const go = (value: unknown) =>
+      render(html`<div part=${value}></div>`, container);
+    go(partMap({foo: true}));
+    const el = container.firstElementChild!;
+    go(partMap({bar: true}));
+    assert.equal(el.getAttribute('part')!.trim(), 'bar');
+    go(' foo ');
+    assert.equal(el.getAttribute('part'), ' foo ');
+    // The directive can be used again after the string
+    go(partMap({baz: true}));
+    assert.equal(el.getAttribute('part'), ' baz ');
+  });
+
+  test('can be replaced by the string it first rendered with statics', () => {
+    const go = (value: unknown) =>
+      render(html`<div part="aa ${value} bb"></div>`, container);
+    go(partMap({foo: true}));
+    const el = container.firstElementChild!;
+    go(partMap({bar: true}));
+    go(noChange);
+    assert.isTrue(el.part.contains('bar'));
+    go(' foo ');
+    assert.equal(el.getAttribute('part'), 'aa  foo  bb');
   });
 
   test('throws when used on non-part attribute', () => {
