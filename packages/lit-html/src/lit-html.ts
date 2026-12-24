@@ -1378,7 +1378,7 @@ class ChildPart implements Disconnectable {
     from?: number
   ): void;
   /** @internal */
-  _$reparentDisconnectables?(parent: Disconnectable): void;
+  _$reparentDisconnectables?(parent: Disconnectable | undefined): void;
 
   constructor(
     startNode: ChildNode,

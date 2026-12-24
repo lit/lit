@@ -2865,6 +2865,100 @@ suite('lit-html', () => {
       assert.deepEqual(log, ['disconnected-0', 'disconnected-2']);
     });
 
+    test('directives rendered directly by a repeat item are disconnected when the item is removed', () => {
+      const log: Array<string> = [];
+      const go = (items: string[]) =>
+        render(
+          repeat(
+            items,
+            (item) => item,
+            (item) => disconnectingDirective(log, item, item)
+          ),
+          container
+        );
+      const part = go(['0', '1', '2', '3']);
+      assert.isEmpty(log);
+      // Items that are only moved stay connected
+      go(['3', '2', '1', '0']);
+      assertContent('3210');
+      assert.isEmpty(log);
+      go(['2', '0']);
+      assertContent('20');
+      assert.sameMembers(log, ['disconnected-1', 'disconnected-3']);
+      // Connection changes only reach the items that are still rendered
+      log.length = 0;
+      part.setConnected(false);
+      assert.sameMembers(log, ['disconnected-0', 'disconnected-2']);
+      log.length = 0;
+      part.setConnected(true);
+      assert.sameMembers(log, ['reconnected-0', 'reconnected-2']);
+      // Removing every item leaves nothing to notify
+      log.length = 0;
+      go([]);
+      assert.sameMembers(log, ['disconnected-0', 'disconnected-2']);
+      log.length = 0;
+      part.setConnected(false);
+      part.setConnected(true);
+      assert.isEmpty(log);
+      // Items added afterwards are tracked again
+      go(['4']);
+      part.setConnected(false);
+      assert.deepEqual(log, ['disconnected-4']);
+    });
+
+    test('directives nested in the directive of a repeat item are disconnected once when the item is removed', () => {
+      const log: Array<string> = [];
+      const go = (items: string[]) =>
+        render(
+          repeat(
+            items,
+            (item) => item,
+            (item) =>
+              passthroughDirective(
+                disconnectingDirective(
+                  log,
+                  `outer-${item}`,
+                  html`<p>${disconnectingDirective(log, `inner-${item}`)}</p>`
+                )
+              )
+          ),
+          container
+        );
+      const part = go(['0', '1']);
+      go(['1']);
+      assert.deepEqual(log, ['disconnected-outer-0', 'disconnected-inner-0']);
+      log.length = 0;
+      part.setConnected(false);
+      part.setConnected(true);
+      assert.deepEqual(log, [
+        'disconnected-outer-1',
+        'disconnected-inner-1',
+        'reconnected-outer-1',
+        'reconnected-inner-1',
+      ]);
+    });
+
+    test('repeat items removed while disconnected are not reconnected', () => {
+      const log: Array<string> = [];
+      const go = (items: string[]) =>
+        render(
+          repeat(
+            items,
+            (item) => item,
+            (item) => disconnectingDirective(log, item, item)
+          ),
+          container
+        );
+      const part = go(['0', '1']);
+      part.setConnected(false);
+      assert.deepEqual(log, ['disconnected-0', 'disconnected-1']);
+      log.length = 0;
+      go(['1']);
+      assert.isEmpty(log);
+      part.setConnected(true);
+      assert.deepEqual(log, ['reconnected-1']);
+    });
+
     test('directives in ChildParts can be reconnected', () => {
       const log: Array<string> = [];
       const go = (left: boolean, right: boolean) => {

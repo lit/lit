@@ -244,6 +244,12 @@ export const getCommittedValue = (part: ChildPart) => part._$committedValue;
  * @param part The Part to remove
  */
 export const removePart = (part: ChildPart) => {
+  // Clearing the part only disconnects directives inside its committed value.
+  // AsyncDirectives set directly on the part must be disconnected too, and the
+  // part must be detached from its parent so that later connection changes
+  // don't reach it.
+  part._$notifyConnectionChanged?.(false);
+  part._$reparentDisconnectables?.(undefined);
   part._$clear();
   part._$startNode.remove();
 };

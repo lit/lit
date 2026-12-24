@@ -202,7 +202,10 @@ const addDisconnectableToParent = (obj: Disconnectable) => {
  * Note, this method will be patched onto ChildPart instances and called from
  * the core code when parts are moved between different parents.
  */
-function reparentDisconnectables(this: ChildPart, newParent: Disconnectable) {
+function reparentDisconnectables(
+  this: ChildPart,
+  newParent: Disconnectable | undefined
+) {
   if (this._$disconnectableChildren !== undefined) {
     removeDisconnectableFromParent(this);
     this._$parent = newParent;
