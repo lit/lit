@@ -13,6 +13,7 @@ import {
   PartInfo,
   PartType,
 } from '../directive.js';
+import {markCommittedValueStale} from './private-attribute-helpers.js';
 
 /**
  * A key-value set of CSS properties and values.
@@ -77,6 +78,10 @@ class StyleMapDirective extends Directive {
       this._previousStyleProperties = new Set(Object.keys(styleInfo));
       return this.render(styleInfo);
     }
+
+    // The changes below bypass the part, so a value rendered after this
+    // directive must always be committed.
+    markCommittedValueStale(part);
 
     // Remove old properties that no longer exist in styleInfo
     for (const name of this._previousStyleProperties) {

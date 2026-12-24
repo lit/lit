@@ -11,6 +11,7 @@ import {
   PartInfo,
   PartType,
 } from '../directive.js';
+import {markCommittedValueStale} from './private-attribute-helpers.js';
 
 /**
  * A key-value set of token names (CSS classes or CSS parts) to truthy values.
@@ -89,6 +90,10 @@ export abstract class DOMTokenMapDirective extends Directive {
       }
       return this.render(tokenInfo);
     }
+
+    // The changes below bypass the part, so a value rendered after this
+    // directive must always be committed.
+    markCommittedValueStale(part);
 
     const tokenList = part.element[this._propertyName];
 
