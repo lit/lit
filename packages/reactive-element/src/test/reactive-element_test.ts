@@ -3611,6 +3611,90 @@ suite('ReactiveElement', () => {
       await a.updateComplete;
       assert.equal(a.updateCount, 4);
     });
+
+    test('exceptions in property setter or converter during attribute-to-property conversion do not prevent future updates', async () => {
+      class A extends ReactiveElement {
+        static override properties = {
+          name: {type: String, reflect: true},
+          val: {
+            converter: {
+              fromAttribute(value: string | null) {
+                if (value === 'invalid') {
+                  throw new Error('invalid attr');
+                }
+                return value;
+              },
+            },
+          },
+        };
+        private _name = 'init';
+        val: string | null = null;
+        set name(value: string) {
+          if (value === 'invalid') {
+            throw new Error('invalid name');
+          }
+          const old = this._name;
+          this._name = value;
+          this.requestUpdate('name', old);
+        }
+        get name() {
+          return this._name;
+        }
+      }
+      customElements.define(generateElementName(), A);
+      const a = new A();
+      container.appendChild(a);
+      await a.updateComplete;
+
+      assert.throws(() => {
+        a.attributeChangedCallback('name', 'init', 'invalid');
+      }, 'invalid name');
+      a.setAttribute('name', '2');
+      assert.equal(a.name, '2');
+      a.name = '3';
+      await a.updateComplete;
+      assert.equal(a.getAttribute('name'), '3');
+
+      assert.throws(() => {
+        a.attributeChangedCallback('val', null, 'invalid');
+      }, 'invalid attr');
+      a.setAttribute('val', 'ok');
+      assert.equal(a.val, 'ok');
+    });
+
+    test('exceptions during property-to-attribute reflection do not prevent future updates', async () => {
+      class A extends ReactiveElement {
+        static override properties = {
+          name: {type: String, reflect: true},
+        };
+        name = 'init';
+        override setAttribute(qualifiedName: string, value: string) {
+          if (value === 'invalid') {
+            throw new Error('setAttribute failed');
+          }
+          super.setAttribute(qualifiedName, value);
+        }
+      }
+      customElements.define(generateElementName(), A);
+      const a = new A();
+      container.appendChild(a);
+      await a.updateComplete;
+
+      a.name = 'invalid';
+      let threw = false;
+      try {
+        await a.updateComplete;
+      } catch {
+        threw = true;
+      }
+      assert.isTrue(threw);
+
+      a.setAttribute('name', 'valid');
+      assert.equal(a.name, 'valid');
+      a.name = 'next';
+      await a.updateComplete;
+      assert.equal(a.getAttribute('name'), 'next');
+    });
   });
 
   suite('customizing observedAttributes', () => {
