@@ -274,6 +274,56 @@ suite('createComponent', () => {
     assert.isOk(el.hasUpdated);
   });
 
+  test('does not reset a property the element changed itself', async () => {
+    render(<BasicElementComponent bool={false} />);
+    const el = container.querySelector(tagName)!;
+    await el.updateComplete;
+
+    el.bool = true;
+    await el.updateComplete;
+
+    render(<BasicElementComponent bool={false} />);
+    assert.isTrue(el.bool);
+
+    render(<BasicElementComponent bool={true} />);
+    assert.isTrue(el.bool);
+
+    render(<BasicElementComponent bool={false} />);
+    assert.isFalse(el.bool);
+  });
+
+  test('compares numeric properties with Object.is', async () => {
+    render(<BasicElementComponent num={0} />);
+    const el = container.querySelector(tagName)!;
+
+    render(<BasicElementComponent num={-0} />);
+    assert.isTrue(Object.is(el.num, -0));
+
+    render(<BasicElementComponent num={Number.NaN} />);
+    el.num = 42;
+    render(<BasicElementComponent num={Number.NaN} />);
+    assert.equal(el.num, 42);
+  });
+
+  test('updates a property when its prop changes', async () => {
+    render(<BasicElementComponent str="abc" />);
+    const el = container.querySelector(tagName)!;
+    await el.updateComplete;
+
+    el.str = 'abc7';
+    render(<BasicElementComponent str="def" />);
+    assert.equal(el.str, 'def');
+  });
+
+  test('does not reset properties when only an event listener changes', async () => {
+    render(<BasicElementComponent bool={false} onFoo={() => {}} />);
+    const el = container.querySelector(tagName)!;
+
+    el.bool = true;
+    render(<BasicElementComponent bool={false} onFoo={() => {}} />);
+    assert.isTrue(el.bool);
+  });
+
   test('can get ref to element', async () => {
     const elementRef1 = React.createRef<BasicElement>();
     render(<BasicElementComponent ref={elementRef1} />);
