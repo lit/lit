@@ -18,10 +18,16 @@ import {
   clearPart,
   insertPart,
   setChildPartValue,
+  setCommittedValue,
 } from '../directive-helpers.js';
 
 class AsyncAppendDirective extends AsyncReplaceDirective {
   private __childPart!: ChildPart;
+  // The parts appended since the current iterable was rendered. This array
+  // is also stored as the committed value of __childPart so that a later
+  // render of a different value replaces these parts instead of updating a
+  // stale committed value.
+  private __parts: ChildPart[] = [];
 
   // Override AsyncReplace to narrow the allowed part type to ChildPart only
   constructor(partInfo: PartInfo) {
@@ -43,9 +49,12 @@ class AsyncAppendDirective extends AsyncReplaceDirective {
     // previous value display until we can replace it.
     if (index === 0) {
       clearPart(this.__childPart);
+      this.__parts = [];
+      setCommittedValue(this.__childPart, this.__parts);
     }
     // Create and insert a new part and set its value to the next value
     const newPart = insertPart(this.__childPart);
+    this.__parts.push(newPart);
     setChildPartValue(newPart, value);
   }
 }

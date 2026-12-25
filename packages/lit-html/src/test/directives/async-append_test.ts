@@ -6,6 +6,7 @@
  */
 
 import {asyncAppend} from 'lit-html/directives/async-append.js';
+import {repeat} from 'lit-html/directives/repeat.js';
 import {render, html, nothing} from 'lit-html';
 import {TestAsyncIterable} from './test-async-iterable.js';
 import {stripExpressionMarkers} from '@lit-labs/testing';
@@ -120,6 +121,56 @@ suite('asyncAppend', () => {
       stripExpressionMarkers(container.innerHTML),
       '<div>hello</div>'
     );
+  });
+
+  test('renders a template after asyncAppend has appended values', async () => {
+    const view = (text: string) => html`<p>${text}</p>`;
+    render(view('Loading'), container);
+    assert.equal(stripExpressionMarkers(container.innerHTML), '<p>Loading</p>');
+
+    render(asyncAppend(iterable), container);
+    await iterable.push('Result');
+    assert.equal(stripExpressionMarkers(container.innerHTML), 'Result');
+
+    render(view('Done'), container);
+    assert.equal(stripExpressionMarkers(container.innerHTML), '<p>Done</p>');
+  });
+
+  test('renders text after asyncAppend has appended values', async () => {
+    render('Loading', container);
+    render(asyncAppend(iterable), container);
+    await iterable.push('Result');
+    assert.equal(container.textContent, 'Result');
+
+    render('Done', container);
+    assert.equal(container.textContent, 'Done');
+  });
+
+  test('renders an array after asyncAppend has appended values', async () => {
+    const view = (text: string) => [text];
+    render(view('Loading'), container);
+    render(asyncAppend(iterable), container);
+    await iterable.push('Result');
+    assert.equal(container.textContent, 'Result');
+
+    render(view('Done'), container);
+    assert.equal(container.textContent, 'Done');
+  });
+
+  test('renders repeat() after asyncAppend has appended values', async () => {
+    const view = (text: string) =>
+      repeat(
+        [1],
+        (id) => id,
+        () => text
+      );
+    render(view('Loading'), container);
+    render(asyncAppend(iterable), container);
+    await iterable.push('Result');
+    assert.equal(container.textContent, 'Result');
+
+    render(view('Done'), container);
+    assert.equal(container.textContent, 'Done');
   });
 
   test('does not render the first value if it is replaced first', async () => {
