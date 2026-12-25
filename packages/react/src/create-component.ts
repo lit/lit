@@ -281,8 +281,9 @@ export const createComponent = <
         const prevProps = prevElemPropsRef.current;
         const hasChangedProps = Object.keys(elementProps).some(
           (key) =>
-            !prevProps.has(key) ||
-            !Object.is(prevProps.get(key), props[key as keyof typeof props])
+            (!eventProps.has(key) && !prevProps.has(key)) ||
+            (!eventProps.has(key) &&
+              !Object.is(prevProps.get(key), props[key as keyof typeof props]))
         );
         for (const key in elementProps) {
           if (

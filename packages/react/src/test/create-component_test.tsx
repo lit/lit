@@ -315,6 +315,15 @@ suite('createComponent', () => {
     assert.equal(el.str, 'abc');
   });
 
+  test('does not reset properties when only an event listener changes', async () => {
+    render(<BasicElementComponent bool={false} onFoo={() => {}} />);
+    const el = container.querySelector(tagName)!;
+
+    el.bool = true;
+    render(<BasicElementComponent bool={false} onFoo={() => {}} />);
+    assert.isTrue(el.bool);
+  });
+
   test('can get ref to element', async () => {
     const elementRef1 = React.createRef<BasicElement>();
     render(<BasicElementComponent ref={elementRef1} />);
