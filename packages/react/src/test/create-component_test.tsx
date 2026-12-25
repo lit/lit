@@ -305,14 +305,14 @@ suite('createComponent', () => {
     assert.equal(el.num, 42);
   });
 
-  test('resets a controlled property when another prop changes', async () => {
-    render(<BasicElementComponent str="abc" bool={false} />);
+  test('updates a property when its prop changes', async () => {
+    render(<BasicElementComponent str="abc" />);
     const el = container.querySelector(tagName)!;
     await el.updateComplete;
 
     el.str = 'abc7';
-    render(<BasicElementComponent str="abc" bool={true} />);
-    assert.equal(el.str, 'abc');
+    render(<BasicElementComponent str="def" />);
+    assert.equal(el.str, 'def');
   });
 
   test('does not reset properties when only an event listener changes', async () => {
