@@ -345,9 +345,16 @@ const getTemplateOpcodes = (result: TemplateResult) => {
    *
    * Server Templates may need to use `parse` as they may contain document tags such
    * as `<html>`.
+   *
+   * `scriptingEnabled` is off because lit-html parses this same string as the
+   * contents of a `<template>` element, where the HTML parser's scripting flag
+   * is never set. With the flag set, `<noscript>` is a raw text element and its
+   * children, including part markers, are a single text node, which shifts
+   * every following node index away from the one lit-html assigns.
    */
   const ast = (isPageLevelTemplate ? parse : parseFragment)(htmlString, {
     sourceCodeLocationInfo: true,
+    scriptingEnabled: false,
   });
 
   const ops: Array<Op> = [];

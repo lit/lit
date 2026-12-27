@@ -270,6 +270,28 @@ suite('parseLitTemplate', () => {
       assertTemplateNodeText(span, templateExpression, `<span>A</span>`);
     });
 
+    test('template with noscript', () => {
+      const templateExpression = templateExpressions.get('withNoscript')!;
+      const litTemplate = parseLitTemplate(templateExpression, ts, checker);
+
+      // `<noscript>` is only a raw text element when the HTML parser's
+      // scripting flag is set, and template contents are parsed with it unset.
+      const noscript = litTemplate.childNodes[0] as Element;
+      assert.equal(noscript.nodeName, 'noscript');
+      const span = noscript.childNodes[0];
+      assert.equal(span.nodeName, 'span');
+      assertTemplateNodeText(span, templateExpression, `<span>A</span>`);
+
+      const div = litTemplate.childNodes[1] as Element;
+      assert.equal(div.nodeName, 'div');
+      assertAttributeText(
+        div,
+        'class$lit$',
+        templateExpression,
+        `class=\${'a'}`
+      );
+    });
+
     test('template with child binding', () => {
       const templateExpression = templateExpressions.get('withChildBinding')!;
       const litTemplate = parseLitTemplate(templateExpression, ts, checker);

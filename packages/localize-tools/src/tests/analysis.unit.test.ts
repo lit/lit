@@ -159,6 +159,25 @@ test('HTML message with comment', () => {
   ]);
 });
 
+test('HTML message with markup inside noscript', () => {
+  const src = `
+    import {msg} from '@lit/localize';
+    msg(html\`<noscript>Enable <b>JavaScript</b></noscript>\`, {id: 'greeting'});
+  `;
+  checkAnalysis(src, [
+    {
+      name: 'greeting',
+      contents: [
+        {untranslatable: '<noscript>', index: 0},
+        'Enable ',
+        {untranslatable: '<b>', index: 1},
+        'JavaScript',
+        {untranslatable: '</b></noscript>', index: 2},
+      ],
+    },
+  ]);
+});
+
 test('parameterized string message', () => {
   const src = `
     import {msg, str} from '@lit/localize';

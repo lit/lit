@@ -352,7 +352,13 @@ export const parseLitTemplate = (
   // TODO (justinfagnani): to support server-only templates that include
   // non-fragment-parser supported tags (<html>, <body>, etc) we need to
   // inspect the string and conditionally use parse() here.
-  const ast = parseFragment(source, {sourceCodeLocationInfo: true});
+  // `scriptingEnabled` is off to match the browser, which parses this string as
+  // the contents of a `<template>` element, where the HTML parser's scripting
+  // flag is never set.
+  const ast = parseFragment(source, {
+    sourceCodeLocationInfo: true,
+    scriptingEnabled: false,
+  });
 
   traverse(ast, {
     ['pre:node'](node, _parent) {

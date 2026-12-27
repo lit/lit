@@ -112,6 +112,29 @@ for (const global of [emptyVmGlobal, shimmedVmGlobal]) {
     );
   });
 
+  /* Noscript Expressions */
+
+  test('text expression inside noscript', async () => {
+    const {render, templateWithNoscriptTextExpression} = await setup();
+    const result = await render(templateWithNoscriptTextExpression('foo'));
+    assert.is(
+      result,
+      `<!--lit-part tZcK8dqDtNw=--><noscript><!--lit-part-->foo<!--/lit-part--></noscript><!--/lit-part-->`
+    );
+  });
+
+  test('attribute expression after noscript with markup', async () => {
+    const {render, templateWithNoscriptMarkupAndAttributeExpression} =
+      await setup();
+    const result = await render(
+      templateWithNoscriptMarkupAndAttributeExpression('foo')
+    );
+    assert.is(
+      result,
+      `<!--lit-part 1Co5XU5RDao=--><noscript><span>JavaScript is off</span></noscript><!--lit-node 2--><div class="foo"></div><!--/lit-part-->`
+    );
+  });
+
   /* Iterable Expression */
   test('iterable expression with array value', async () => {
     const {render, templateWithIterableExpression} = await setup();

@@ -536,7 +536,10 @@ function replaceHtmlWithPlaceholders(
     }
   };
 
-  const frag = parse5.parseFragment(html);
+  // `scriptingEnabled` is off to match the browser, which parses this string as
+  // the contents of a `<template>` element, where the HTML parser's scripting
+  // flag is never set.
+  const frag = parse5.parseFragment(html, {scriptingEnabled: false});
   for (const child of frag.childNodes) {
     traverse(child);
   }

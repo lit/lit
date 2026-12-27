@@ -289,8 +289,12 @@ class CompiledTemplatePass {
     } catch {
       return {shouldCompile: false};
     }
+    // `scriptingEnabled` is off to match the browser, which parses this string
+    // as the contents of a `<template>` element, where the HTML parser's
+    // scripting flag is never set.
     const ast = parseFragment(html as unknown as string, {
       sourceCodeLocationInfo: false,
+      scriptingEnabled: false,
     });
 
     // Start at -1 to account for an extra root document fragment.
@@ -446,7 +450,7 @@ class CompiledTemplatePass {
 
     // Any comments containing a lit marker can be simplified to reduce file
     // size. E.g., `<!--?lit$1234$-->` is replaced with `<?>`.
-    const preparedHtml = serialize(ast).replace(
+    const preparedHtml = serialize(ast, {scriptingEnabled: false}).replace(
       new RegExp(`<!--\\?${marker.replace(/\$/g, '\\$')}-->`, 'g'),
       '<?>'
     );

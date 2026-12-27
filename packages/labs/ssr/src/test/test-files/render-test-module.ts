@@ -34,6 +34,14 @@ export const templateWithTextExpression = (x: string|null|undefined) => html`<di
 // prettier-ignore
 export const templateWithIterableExpression = (x: Iterable<string>) => html`<div>${x}</div>`;
 
+/* Noscript Expressions */
+// prettier-ignore
+export const templateWithNoscriptTextExpression = (x: string) =>
+  html`<noscript>${x}</noscript>`;
+// prettier-ignore
+export const templateWithNoscriptMarkupAndAttributeExpression = (x: string) =>
+  html`<noscript><span>JavaScript is off</span></noscript><div class=${x}></div>`;
+
 /* Attribute Expressions */
 // prettier-ignore
 export const templateWithAttributeExpression = (x: string) =>

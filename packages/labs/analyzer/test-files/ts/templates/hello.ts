@@ -67,3 +67,7 @@ export const withMultiLineAttributeExpression = () => html`
   </div>
   <div class="b"></div>
 `;
+
+// prettier-ignore
+export const withNoscript = () =>
+  html`<noscript><span>A</span></noscript><div class=${'a'}></div>`;
