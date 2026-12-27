@@ -143,6 +143,10 @@ export class Virtualizer {
 
   private _scrollerController: ScrollerController | null = null;
 
+  // Scroller pixels per layout pixel when the host and its scrolling
+  // ancestor have different effective CSS zoom levels.
+  private _scrollScale = 1;
+
   private _isScroller = false;
 
   private _sizer: HTMLElement | null = null;
@@ -521,7 +525,12 @@ export class Virtualizer {
     // offsetWidth doesn't take transforms in consideration, so we use
     // getBoundingClientRect which does.
     const {width, height} = element.getBoundingClientRect();
-    return Object.assign({width, height}, getMargins(element));
+    // Keep any zoom on the item itself, but remove the host's zoom.
+    const zoom = this._hostElement!.currentCSSZoom || 1;
+    return Object.assign(
+      {width: width / zoom, height: height / zoom},
+      getMargins(element)
+    );
   }
 
   protected async _schedule(method: Function): Promise<void> {
@@ -666,23 +675,46 @@ export class Virtualizer {
 
       const scrollingElementBounds = scrollingElement.getBoundingClientRect();
 
+      // Intersect in viewport coordinates first. The layout operates in
+      // host CSS pixels, while scroll offsets already use local CSS pixels.
+      const zoom = hostElement.currentCSSZoom || 1;
+      this._scrollScale = zoom / (scrollingElement.currentCSSZoom || 1);
+      // For an external scrolling element the host moves as it scrolls.
+      // Keep its origin in content coordinates when pinning a distant item.
+      const external =
+        scrollingElement !== hostElement &&
+        scrollingElement !== document.scrollingElement;
       const offsetWithinScroller = {
-        left: hostElementBounds.left - scrollingElementBounds.left,
-        top: hostElementBounds.top - scrollingElementBounds.top,
+        left:
+          (hostElementBounds.left - scrollingElementBounds.left) / zoom +
+          (external ? scrollingElement.scrollLeft / this._scrollScale : 0),
+        top:
+          (hostElementBounds.top - scrollingElementBounds.top) / zoom +
+          (external ? scrollingElement.scrollTop / this._scrollScale : 0),
       };
 
       const totalScrollSize = {
-        width: scrollingElement.scrollWidth,
-        height: scrollingElement.scrollHeight,
+        width: scrollingElement.scrollWidth / this._scrollScale,
+        height: scrollingElement.scrollHeight / this._scrollScale,
       };
 
-      const scrollTop = top - hostElementBounds.top + hostElement.scrollTop;
-      const scrollLeft = left - hostElementBounds.left + hostElement.scrollLeft;
+      const scrollTop =
+        (top - hostElementBounds.top) / zoom + hostElement.scrollTop;
+      const scrollLeft =
+        (left - hostElementBounds.left) / zoom + hostElement.scrollLeft;
 
+      // Match the precision of currentCSSZoom. For example, dividing
+      // 320 by a float32 zoom of 0.8 otherwise drops a column at 400px.
       const height = Math.max(0, bottom - top);
       const width = Math.max(0, right - left);
 
-      layout.viewportSize = {width, height};
+      layout.viewportSize =
+        zoom === 1
+          ? {width, height}
+          : {
+              width: Math.fround(width / zoom),
+              height: Math.fround(height / zoom),
+            };
       layout.viewportScroll = {top: scrollTop, left: scrollLeft};
       layout.totalScrollSize = totalScrollSize;
       layout.offsetWithinScroller = offsetWithinScroller;
@@ -757,8 +789,8 @@ export class Virtualizer {
       const {top, left} = this._scrollError;
       this._scrollError = null;
       this._scrollerController!.correctScrollError({
-        top: scrollTop - top,
-        left: scrollLeft - left,
+        top: scrollTop - top * this._scrollScale,
+        left: scrollLeft - left * this._scrollScale,
       });
     }
   }
@@ -775,18 +807,33 @@ export class Virtualizer {
         };
   }
 
+  private _getScrollCoordinates(options: ScrollElementIntoViewOptions) {
+    const coordinates = this._layout!.getScrollIntoViewCoordinates(options);
+    if (this._scrollScale === 1) {
+      return coordinates;
+    }
+    const result = {...coordinates};
+    if (result.top !== undefined) {
+      result.top *= this._scrollScale;
+    }
+    if (result.left !== undefined) {
+      result.left *= this._scrollScale;
+    }
+    return result;
+  }
+
   private _scrollElementIntoView(options: ScrollElementIntoViewOptions) {
     if (options.index >= this._first && options.index <= this._last) {
       this._children[options.index - this._first].scrollIntoView(options);
     } else {
       options.index = Math.min(options.index, this._items.length - 1);
       if (options.behavior === 'smooth') {
-        const coordinates = this._layout!.getScrollIntoViewCoordinates(options);
+        const coordinates = this._getScrollCoordinates(options);
         const {behavior} = options;
         this._updateScrollIntoViewCoordinates =
           this._scrollerController!.managedScrollTo(
             Object.assign(coordinates, {behavior}),
-            () => this._layout!.getScrollIntoViewCoordinates(options),
+            () => this._getScrollCoordinates(options),
             () => (this._scrollIntoViewTarget = null)
           );
         this._scrollIntoViewTarget = options;
@@ -804,7 +851,7 @@ export class Virtualizer {
     const {index} = this._scrollIntoViewTarget || {};
     if (index && pos?.has(index)) {
       this._updateScrollIntoViewCoordinates!(
-        this._layout!.getScrollIntoViewCoordinates(this._scrollIntoViewTarget!)
+        this._getScrollCoordinates(this._scrollIntoViewTarget!)
       );
     }
   }
