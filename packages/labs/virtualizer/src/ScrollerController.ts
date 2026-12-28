@@ -47,13 +47,15 @@ export class ScrollerShim {
 
   public get viewportHeight() {
     return this._element
-      ? this._element.getBoundingClientRect().height
+      ? this._element.getBoundingClientRect().height /
+          (this._element.currentCSSZoom || 1)
       : window.innerHeight;
   }
 
   public get viewportWidth() {
     return this._element
-      ? this._element.getBoundingClientRect().width
+      ? this._element.getBoundingClientRect().width /
+          (this._element.currentCSSZoom || 1)
       : window.innerWidth;
   }
 
