@@ -60,10 +60,12 @@ interface SignalWatcherInternal extends SignalWatcher {
 const signalWatcherBrand: unique symbol = Symbol('SignalWatcherBrand');
 
 // Memory management: We need to ensure that we don't leak memory by creating a
-// reference cycle between an element and its watcher, which then it kept alive
-// by the signals it watches. To avoid this, we break the cycle by using a
-// WeakMap to store the watcher for each element, and a FinalizationRegistry to
-// clean up the watcher when the element is garbage collected.
+// reference cycle between an element and its watcher, which is kept alive by
+// the signals it watches and by `elementFinalizationRegistry` (which strongly
+// holds its `heldValue`, the watcher, until the element is collected or
+// unregistered). To break the cycle, `elementForWatcher` stores a WeakRef to
+// the element, and `notifyWatcher` is defined at module scope so it cannot
+// close over the element via a shared lexical context.
 const elementFinalizationRegistry =
   new FinalizationRegistry<Signal.subtle.Watcher>((watcher) => {
     watcher.unwatch(...Signal.subtle.introspectSources(watcher));
@@ -71,8 +73,27 @@ const elementFinalizationRegistry =
 
 const elementForWatcher = new WeakMap<
   Signal.subtle.Watcher,
-  SignalWatcherInternal
+  WeakRef<SignalWatcherInternal>
 >();
+
+function notifyWatcher(this: Signal.subtle.Watcher) {
+  const el = elementForWatcher.get(this)?.deref();
+  if (el === undefined) {
+    // The element was garbage collected, so we can stop watching.
+    return;
+  }
+  if (el.__forcingUpdate === false) {
+    const needsUpdate = new Set(this.getPending()).has(
+      el.__performUpdateSignal as Signal.Computed<void>
+    );
+    if (needsUpdate) {
+      el.requestUpdate();
+    } else {
+      el.__queueEffects();
+    }
+  }
+  this.watch();
+}
 
 /**
  * Adds the ability for a LitElement or other ReactiveElement class to
@@ -142,32 +163,14 @@ export function SignalWatcher<T extends Constructor<ReactiveElement>>(Base: T) {
         this.__forceUpdateSignal.get();
         super.performUpdate();
       });
-      const watcher = (this._watcher = new Signal.subtle.Watcher(function (
-        this: Signal.subtle.Watcher
-      ) {
-        // All top-level references in this function body must either be `this`
-        // (the `watcher`) or a module global to prevent this closure from keeping
-        // the enclosing scopes alive, which would keep the element alive. So
-        // The only two references are `this` and `elementForWatcher`.
-        const el = elementForWatcher.get(this);
-        if (el === undefined) {
-          // The element was garbage collected, so we can stop watching.
-          return;
-        }
-        if (el.__forcingUpdate === false) {
-          const needsUpdate = new Set(this.getPending()).has(
-            el.__performUpdateSignal as Signal.Computed<void>
-          );
-          if (needsUpdate) {
-            el.requestUpdate();
-          } else {
-            el.__queueEffects();
-          }
-        }
-        this.watch();
-      }));
-      elementForWatcher.set(watcher, this as unknown as SignalWatcherInternal);
-      elementFinalizationRegistry.register(this, watcher);
+      const watcher = (this._watcher = new Signal.subtle.Watcher(
+        notifyWatcher
+      ));
+      elementForWatcher.set(
+        watcher,
+        new WeakRef(this as unknown as SignalWatcherInternal)
+      );
+      elementFinalizationRegistry.register(this, watcher, watcher);
       watcher.watch(this.__performUpdateSignal);
       watcher.watch(...Array.from(this.__effects).map(([signal]) => signal));
     }
@@ -192,6 +195,8 @@ export function SignalWatcher<T extends Constructor<ReactiveElement>>(Base: T) {
         })
       );
       if (!keepAlive) {
+        elementFinalizationRegistry.unregister(this._watcher);
+        elementForWatcher.delete(this._watcher);
         this.__performUpdateSignal = undefined;
         this._watcher = undefined;
         this.__effects.clear();

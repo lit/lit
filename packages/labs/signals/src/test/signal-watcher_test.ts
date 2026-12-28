@@ -273,45 +273,192 @@ suite('SignalWatcher', () => {
     assert.equal(el.shadowRoot?.querySelector('p')?.textContent, 'count: 1');
   });
 
-  // const isChrome = navigator.userAgent.match(/Chrome/);
-  // (isChrome ? test : test.skip)(
-  test.skip('watcher does not hold onto element after disconnect', async () => {
+  test('watches signals across multiple disconnect and reconnect cycles', async () => {
     const count = new Signal.State(0);
-    @customElement(generateElementName())
     class TestElement extends SignalWatcher(LitElement) {
-      largeProperty = Array.from({length: 10_000}, (_, k) => k);
-
       override render() {
         return html`<p>count: ${count.get()}</p>`;
       }
     }
-    const elementCount = 10_000;
+    customElements.define(generateElementName(), TestElement);
+    const el = new TestElement();
 
-    // Make, add, and remove a bunch of elements
-    const elementRefs: Array<WeakRef<TestElement>> = [];
-    for (let i = 0; i < elementCount; i++) {
-      const el = new TestElement();
-      elementRefs.push(new WeakRef(el));
+    for (let cycle = 0; cycle < 3; cycle++) {
       container.append(el);
       await el.updateComplete;
-      assert.equal(el.shadowRoot?.querySelector('p')?.textContent, 'count: 0');
+      assert.equal(
+        el.shadowRoot?.querySelector('p')?.textContent,
+        `count: ${count.get()}`
+      );
+
+      count.set(count.get() + 1);
+      await el.updateComplete;
+      assert.equal(
+        el.shadowRoot?.querySelector('p')?.textContent,
+        `count: ${count.get()}`
+      );
+
       el.remove();
+      await new Promise((r) => setTimeout(r, 0));
+      assert.isFalse(Signal.subtle.hasSinks(count));
+
+      const staleCount = count.get();
+      count.set(staleCount + 1);
+      await el.updateComplete;
+      assert.equal(
+        el.shadowRoot?.querySelector('p')?.textContent,
+        `count: ${staleCount}`
+      );
     }
+  });
+
+  const gcTest = typeof globalThis.gc === 'function' ? test : test.skip;
+
+  const forceGc = async () => {
+    // Force GC cycles across event loop turns so disconnectedCallback
+    // microtasks and garbage collection can run.
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 1));
+      gc();
+    }
+  };
+
+  gcTest('watcher does not hold onto element after disconnect', async () => {
+    const count = new Signal.State(0);
+    @customElement(generateElementName())
+    class TestElement extends SignalWatcher(LitElement) {
+      override render() {
+        return html`<p>count: ${count.get()}</p>`;
+      }
+    }
+    const elementCount = 50;
+
+    // Make, add, and remove a bunch of elements in a helper scope so no local
+    // variable keeps the last element alive on the stack.
+    const createAndRemove = async () => {
+      const refs: Array<WeakRef<TestElement>> = [];
+      for (let i = 0; i < elementCount; i++) {
+        const el = new TestElement();
+        refs.push(new WeakRef(el));
+        container.append(el);
+        await el.updateComplete;
+        assert.equal(
+          el.shadowRoot?.querySelector('p')?.textContent,
+          'count: 0'
+        );
+        el.remove();
+      }
+      return refs;
+    };
+    const elementRefs = await createAndRemove();
     assert.equal(container.children.length, 0);
 
-    // Force a GC cycle to clean up the elements. Await event loop turns,
-    // because.
-    for (let i = 0; i < 10; i++) {
-      gc();
-      await new Promise((r) => setTimeout(r, 1));
-    }
+    await forceGc();
 
-    // Check that some elements are garbage collected
     const survivingElements = elementRefs.filter(
       (ref) => ref.deref() !== undefined
     );
-    assert.isTrue(survivingElements.length < elementCount);
+    assert.equal(survivingElements.length, 0);
+    assert.isFalse(Signal.subtle.hasSinks(count));
   });
+
+  gcTest(
+    'watcher does not hold onto element after reconnect and disconnect',
+    async () => {
+      const count = new Signal.State(0);
+      @customElement(generateElementName())
+      class TestElement extends SignalWatcher(LitElement) {
+        override render() {
+          return html`<p>count: ${count.get()}</p>`;
+        }
+      }
+
+      const createReconnectAndRemove = async () => {
+        const el = new TestElement();
+        const ref = new WeakRef(el);
+        container.append(el);
+        await el.updateComplete;
+        assert.equal(
+          el.shadowRoot?.querySelector('p')?.textContent,
+          'count: 0'
+        );
+
+        el.remove();
+        await new Promise((r) => setTimeout(r, 0));
+        count.set(1);
+
+        container.append(el);
+        await el.updateComplete;
+        assert.equal(
+          el.shadowRoot?.querySelector('p')?.textContent,
+          'count: 1'
+        );
+
+        count.set(2);
+        await el.updateComplete;
+        assert.equal(
+          el.shadowRoot?.querySelector('p')?.textContent,
+          'count: 2'
+        );
+
+        el.remove();
+        return ref;
+      };
+
+      const elementRef = await createReconnectAndRemove();
+      await forceGc();
+
+      assert.isUndefined(elementRef.deref());
+      assert.isFalse(Signal.subtle.hasSinks(count));
+    }
+  );
+
+  gcTest(
+    'watcher does not hold onto element after manualDispose effect is disposed while disconnected',
+    async () => {
+      const count = new Signal.State(0);
+      let effectCount = 0;
+      @customElement(generateElementName())
+      class TestElement extends SignalWatcher(LitElement) {
+        override render() {
+          return html`<p>count: ${count.get()}</p>`;
+        }
+      }
+
+      const createAndDispose = async () => {
+        const el = new TestElement();
+        const ref = new WeakRef(el);
+        container.append(el);
+        await el.updateComplete;
+        const dispose = el.updateEffect(
+          () => {
+            effectCount = count.get();
+          },
+          {manualDispose: true}
+        );
+        await el.updateComplete;
+        assert.equal(effectCount, 0);
+
+        el.remove();
+        await new Promise((r) => setTimeout(r, 0));
+        count.set(1);
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(effectCount, 1);
+
+        dispose();
+        count.set(2);
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(effectCount, 1);
+        return ref;
+      };
+
+      const elementRef = await createAndDispose();
+      await forceGc();
+
+      assert.isUndefined(elementRef.deref());
+      assert.isFalse(Signal.subtle.hasSinks(count));
+    }
+  );
 
   test('updateEffect notifies signal updates (after update by default)', async () => {
     const count = new Signal.State(0);
