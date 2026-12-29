@@ -439,6 +439,70 @@ test('html(msg(string)) with msg as property attr value translated', async () =>
   );
 });
 
+test('html(msg(string)) with msg as quoted property attr value', async () => {
+  await checkTransform(
+    'html`Hello <b .bar="${msg("World", {id: "bar"})}">${"World"}</b>!`;',
+    'html`Hello <b .bar="${"World"}">World</b>!`;'
+  );
+});
+
+test('html(msg(string)) with msg as quoted property attr value translated', async () => {
+  await checkTransform(
+    'html`Hello <b .bar="${msg("World", {id: "bar"})}">${"World"}</b>!`;',
+    'html`Hello <b .bar="${`Mundo`}">World</b>!`;',
+    {
+      messages: [
+        {
+          name: 'bar',
+          contents: ['Mundo'],
+        },
+      ],
+    }
+  );
+});
+
+test('html(msg(string)) with msg as single quoted property attr value', async () => {
+  await checkTransform(
+    `html\`<b .bar='\${msg("World", {id: "bar"})}'>\${"World"}</b>\`;`,
+    `html\`<b .bar='\${"World"}'>World</b>\`;`
+  );
+});
+
+test('html(msg(string)) with text that only looks like a quoted property', async () => {
+  await checkTransform(
+    'html`<!-- <p .a="${msg("A", {id: "a"})}"> -->.b="${msg("B", {id: "b"})}" ${"C"}`;',
+    'html`<!-- <p .a="A"> -->.b="B" C`;'
+  );
+});
+
+test('msg(html(msg(string))) with msg as quoted property attr value translated', async () => {
+  await checkTransform(
+    'msg(html`Hello <b .bar="${msg("World", {id: "bar"})}">you</b>!`, {id: "foo"});',
+    'html`Hola <b .bar="${`Mundo`}">tu</b>!`;',
+    {
+      messages: [
+        {
+          name: 'foo',
+          contents: [
+            'Hola ',
+            {
+              untranslatable: '<b .bar="${msg("World", {id: "bar"})}">',
+              index: 0,
+            },
+            'tu',
+            {untranslatable: '</b>', index: 1},
+            '!',
+          ],
+        },
+        {
+          name: 'bar',
+          contents: ['Mundo'],
+        },
+      ],
+    }
+  );
+});
+
 test('import * as litLocalize', async () => {
   await checkTransform(
     `

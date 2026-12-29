@@ -11,6 +11,8 @@ import type {Locale} from '../types/locale.js';
 import type {Config} from '../types/config.js';
 import type {TransformOutputConfig} from '../types/modes.js';
 import ts from 'typescript';
+import * as parse5 from 'parse5';
+import {ParentNode} from '@parse5/tools';
 import {
   isLitTemplate,
   isMsgCall,
@@ -154,6 +156,28 @@ export function litLocalizeTransform(
       return ts.visitNode(file, transformer.boundVisitNode) as ts.SourceFile;
     };
   };
+}
+
+/**
+ * Return whether `text` ends where the quoted value of a lit-html `.property`
+ * binding starts, such as `<input .value="`. Comments and page text that only
+ * look like that don't count.
+ */
+function endsAtQuotedPropertyValue(text: string): boolean {
+  const quote = /\s\.[^\s"'<>/=]+\s*=\s*(["'])$/.exec(text)?.[1];
+  if (quote === undefined) {
+    return false;
+  }
+  // Parse the HTML to see if a value put here would belong to a property.
+  const marker = 'lit-localize-marker';
+  const hasMarker = (node: ParentNode): boolean =>
+    node.childNodes.some(
+      (child) =>
+        'attrs' in child &&
+        (child.attrs.some((a) => a.name[0] === '.' && a.value === marker) ||
+          hasMarker('content' in child ? child.content : child))
+    );
+  return hasMarker(parse5.parseFragment(text + marker + quote + '>'));
 }
 
 /**
@@ -544,17 +568,25 @@ class Transformer {
       return true;
     };
 
+    // The static text before the current span, with every preceding expression
+    // replaced by a placeholder character.
+    let precedingText = template.head.text;
     for (let i = 0; i < template.templateSpans.length; i++) {
       const span = template.templateSpans[i];
+      if (i > 0) {
+        precedingText += 'x' + template.templateSpans[i - 1].literal.text;
+      }
       // A span preceded by `=` can be an attribute so skip subsume and
       // keep it as an expression to produce valid lit-html template
+      //
+      // A quoted `.property` value must stay an expression too, or lit-html
+      // doesn't see a binding and sets an attribute named ".property".
+      //
       // TODO(augustinekim) Consider optimizing to regular quoted string for
       // regular html attributes
       if (
-        (i === 0
-          ? template.head.text
-          : template.templateSpans[i - 1].literal.text
-        ).endsWith('=')
+        precedingText.endsWith('=') ||
+        (isLit && endsAtQuotedPropertyValue(precedingText))
       ) {
         const expr = ts.visitNode(span.expression, this.boundVisitNode);
         if (expr === undefined || !ts.isExpression(expr)) {
