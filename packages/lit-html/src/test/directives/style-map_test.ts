@@ -142,6 +142,29 @@ suite('styleMap', () => {
     assert.equal(el.style.paddingBottom, '');
   });
 
+  testIfSupportsCSSVariables(test)(
+    'adds and removes CSS variables whose names need escaping',
+    () => {
+      renderStyleMap({'--$size': '2px'});
+      const el = container.firstElementChild as HTMLElement;
+      assert.equal(el.style.getPropertyValue('--$size'), '2px');
+      assert.equal(el.style.length, 1);
+      renderStyleMap({'--$size': '4px'});
+      assert.equal(el.style.getPropertyValue('--$size'), '4px');
+      assert.equal(el.style.length, 1);
+      renderStyleMap({});
+      assert.equal(el.style.getPropertyValue('--$size'), '');
+    }
+  );
+
+  test('property name does not add declarations', () => {
+    renderStyleMap({'color:red;z-index': '10'});
+    const el = container.firstElementChild as HTMLElement;
+    assert.equal(el.style.color, '');
+    assert.equal(el.style.zIndex, '');
+    assert.equal(el.style.length, 0);
+  });
+
   testIfSupportsCSSVariables(test)('adds and removes CSS variables', () => {
     renderStyleMap({'--size': '2px'});
     const el = container.firstElementChild as HTMLElement;
