@@ -31,6 +31,41 @@ const importantFlag = ' !' + important;
 // How many characters to remove from a value, as a negative number
 const flagTrim = 0 - importantFlag.length;
 
+// Every ASCII digit, plus every ASCII code point that is not a digit, letter,
+// `_` or `-`. Code points at or above U+0080 are left alone. This is the set of
+// code points that CSSOM's serialize-an-identifier algorithm rewrites.
+const identEscapeRe = /[0-9]|[^\x80-\uffff\w-]/g;
+
+/**
+ * Serializes a CSS property name the way CSSOM does, so that a name written
+ * into the style attribute text names the same property that
+ * `CSSStyleDeclaration.setProperty()` sets for that name.
+ *
+ * `setProperty()` takes an unescaped name and escapes it when the declaration
+ * is serialized, so writing the name out raw means the two disagree for any
+ * name that needs escaping: `'--$size'` is dropped as invalid CSS, and a name
+ * carrying `:` or `;` adds declarations that `setProperty()` never sets.
+ *
+ * @see https://drafts.csswg.org/cssom/#serialize-an-identifier
+ */
+const escapePropertyName = (name: string) =>
+  name === '-'
+    ? '\\-'
+    : name.replace(identEscapeRe, (char: string, index: number) => {
+        const code = char.charCodeAt(0);
+        if (code >= 0x30 /* 0 */ && code <= 0x39 /* 9 */) {
+          // A digit only needs escaping where it would start the identifier.
+          return index === 0 || (index === 1 && name[0] === '-')
+            ? `\\${code.toString(16)} `
+            : char;
+        }
+        return code === 0
+          ? '\ufffd'
+          : code <= 0x1f || code === 0x7f
+            ? `\\${code.toString(16)} `
+            : `\\${char}`;
+      });
+
 class StyleMapDirective extends Directive {
   private _previousStyleProperties?: Set<string>;
 
@@ -66,7 +101,7 @@ class StyleMapDirective extends Directive {
         : prop
             .replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, '-$&')
             .toLowerCase();
-      return style + `${prop}:${value};`;
+      return style + `${escapePropertyName(prop)}:${value};`;
     }, '');
   }
 
