@@ -20,6 +20,10 @@ const styleTemplateOneBinding = html`<style>
 </style>`;
 const textareaTemplateOneBinding = html`<textarea>${'tomato'}</textarea>`;
 const titleTemplateOneBinding = html`<title>${'avocado'}</title>`;
+const iframeTemplateOneBinding = html`<iframe>${'potato'}</iframe>`;
+const noembedTemplateOneBinding = html`<noembed>${'carrot'}</noembed>`;
+const noframesTemplateOneBinding = html`<noframes>${'tomato'}</noframes>`;
+const xmpTemplateOneBinding = html`<xmp>${'avocado'}</xmp>`;
 
 const scriptTemplateShouldNotBeCompiled = html`<script>
   potato ${'tomato'}

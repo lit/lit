@@ -72,8 +72,16 @@ interface TemplateInfo {
  *
  * Comments are not parsed within raw text elements, so we need to search their
  * text content for marker strings.
+ *
+ * `iframe`, `noembed`, `noframes` and `xmp` are raw text elements as well, even
+ * though a browser that renders the element itself never shows their contents.
+ * `noscript` is not, because its contents are only raw text when the parser's
+ * scripting flag is set, which it is not for template contents. `plaintext` is
+ * left out because it has no end tag, so tracking where its text ends would
+ * take more than naming it here.
  */
-const rawTextElement = /^(?:script|style|textarea|title)$/i;
+const rawTextElement =
+  /^(?:script|style|textarea|title|iframe|noembed|noframes|xmp)$/i;
 
 /**
  * Certain elements do not support dynamic bindings within their innerHTML.

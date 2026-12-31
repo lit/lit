@@ -229,6 +229,24 @@ suite('lit-html', () => {
       assertRender(html`<style>${'A'}</style>`, '<style>A</style>');
       assertRender(html`<title>${'A'}</title>`, '<title>A</title>');
       assertRender(html`<textarea>${'A'}</textarea>`, '<textarea>A</textarea>');
+      assertRender(html`<iframe>${'A'}</iframe>`, '<iframe>A</iframe>');
+      assertRender(html`<noembed>${'A'}</noembed>`, '<noembed>A</noembed>');
+      assertRender(html`<noframes>${'A'}</noframes>`, '<noframes>A</noframes>');
+      assertRender(html`<xmp>${'A'}</xmp>`, '<xmp>A</xmp>');
+    });
+
+    test('bindings after a raw text element with a binding', () => {
+      // A marker comment in the text content of a raw text element is parsed
+      // as text, so a part has to be made for it here or every later binding
+      // takes the value of the next one.
+      assertRender(
+        html`<iframe>${'A'}</iframe><a href=${'/b'}>${'C'}</a>`,
+        '<iframe>A</iframe><a href="/b">C</a>'
+      );
+      assertRender(
+        html`<xmp>${'A'}</xmp><a href=${'/b'}>${'C'}</a>`,
+        '<xmp>A</xmp><a href="/b">C</a>'
+      );
     });
 
     test('text in raw text element after <', () => {
