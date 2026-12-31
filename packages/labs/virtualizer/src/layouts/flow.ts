@@ -204,6 +204,12 @@ export class FlowLayout extends BaseLayout<BaseLayoutConfig> {
     return item && this._metricsCache.getChildSize(idx);
   }
 
+  _getEstimatedSize(idx: number): number {
+    // Previously measured, non-physical items still need to be measured
+    // again, but their cached sizes are better estimates than the average.
+    return this._metricsCache.getChildSize(idx) ?? this._getAverageSize();
+  }
+
   _getAverageSize(): number {
     return this._metricsCache.averageChildSize || this._itemSize[this._sizeDim];
   }
@@ -370,7 +376,7 @@ export class FlowLayout extends BaseLayout<BaseLayoutConfig> {
     let anchorSize = this._getSize(this._anchorIdx);
     if (anchorSize === undefined) {
       this._stable = false;
-      anchorSize = this._getAverageSize();
+      anchorSize = this._getEstimatedSize(this._anchorIdx);
     }
 
     const anchorLeadingMargin =
@@ -417,7 +423,7 @@ export class FlowLayout extends BaseLayout<BaseLayoutConfig> {
       let size = this._getSize(--this._first);
       if (size === undefined) {
         this._stable = false;
-        size = this._getAverageSize();
+        size = this._getEstimatedSize(this._first);
       }
       let margin = this._metricsCache.getMarginSize(this._first);
       if (margin === undefined) {
@@ -437,7 +443,7 @@ export class FlowLayout extends BaseLayout<BaseLayoutConfig> {
       let size = this._getSize(++this._last);
       if (size === undefined) {
         this._stable = false;
-        size = this._getAverageSize();
+        size = this._getEstimatedSize(this._last);
       }
       let margin = this._metricsCache.getMarginSize(this._last);
       if (margin === undefined) {
