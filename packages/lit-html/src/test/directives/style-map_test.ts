@@ -179,7 +179,15 @@ suite('styleMap', () => {
       assert.equal(el.style.backgroundColor, 'red');
       renderStyleMap({backgroundColor: 'blue !important'});
       assert.equal(el.style.getPropertyValue('background-color'), 'blue');
-      assert.equal(el.style.getPropertyPriority('background-color'), 'important');
+      assert.equal(
+        el.style.getPropertyPriority('background-color'),
+        'important'
+      );
+      renderStyleMap({backgroundColor: 'green'});
+      assert.equal(el.style.getPropertyValue('background-color'), 'green');
+      assert.equal(el.style.getPropertyPriority('background-color'), '');
+      renderStyleMap({});
+      assert.equal(el.style.getPropertyValue('background-color'), '');
       renderStyleMap({});
       renderStyleMap({fontWeight: 'bold !important'});
       assert.equal(el.style.getPropertyValue('font-weight'), 'bold');
