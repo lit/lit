@@ -227,17 +227,21 @@ render.
 > converted to one using `computed`. For example
 > `${watch(computed(() => list.get().map(item => item))}`.
 
-### this.effect
+### this.updateEffect
 
-`SignalWatcher` also exposes an `effect(callback)` method that allows targeted
-reactions to signal changes independent of but coordinated with the reactive
-update lifecycle. This provides an easy mechanism to react generally to signals
-used only with `watch` that do not trigger a reactive update. By default,
-the `effect` is run after any DOM based updates are rendered, including
-the element's reactive update cycle, if it is pending when the effect would
-trigger. Adding an options argument with `beforeUpdate: true` allows effects
-to run before any DOM is updated. For example,
-`this.effect(() => console.log(this.aSignal.get())), {beforeUpdate: true});`
+`SignalWatcher` also exposes an `updateEffect(callback, options)` method that
+allows targeted reactions to signal changes independent of but coordinated with
+the reactive update lifecycle. This provides an easy mechanism to react
+generally to signals used only with `watch` that do not trigger a reactive
+update. By default, the effect is run after any DOM based updates are rendered,
+including the element's reactive update cycle, if it is pending when the effect
+would trigger. Adding an options argument with `beforeUpdate: true` allows
+effects to run before any DOM is updated. For example,
+`this.updateEffect(() => console.log(this.aSignal.get()), {beforeUpdate: true});`
+
+An effect is automatically disposed when the element is disconnected. Set
+`manualDispose: true` in the options to prevent this, and call the function
+returned from `updateEffect()` to dispose of the effect yourself.
 
 ### html tag and withWatch()
 
